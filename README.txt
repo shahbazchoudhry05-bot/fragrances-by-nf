@@ -1,0 +1,61 @@
+FRAGRANCES BY NF — CONNECTED STORE PACKAGE
+========================================
+
+WHAT THIS PACKAGE INCLUDES
+- Responsive storefront and cart
+- Supabase-backed product catalogue
+- Public Cash on Delivery checkout using a server-side database function
+- Supabase Auth admin login (no hard-coded demo password)
+- Admin order list, order status updates and CSV export
+- Admin product add/edit/delete
+- Row Level Security policies and starter products
+- Vercel-ready static website files
+
+IMPORTANT STATUS
+This package is prepared for your Supabase project, but it is NOT yet deployed and cannot receive live orders until you complete the dashboard steps below. Do not advertise the store as live before testing it.
+
+STEP 1 — CONFIGURE THE PUBLIC KEY
+The Project URL and Publishable Key you supplied are already entered in supabase-config.js. Verify them in your Supabase dashboard before deployment.
+The Project URL is https://fxjzshoeomrjqfkcracj.supabase.co.
+Never put an sb_secret_... key, service_role key, database password or other secret in this file, HTML, JavaScript, GitHub or Vercel public environment variables.
+
+STEP 2 — CREATE DATABASE
+1. Supabase Dashboard > SQL Editor > New query.
+2. Open SUPABASE_SETUP.sql, copy all of it and run it.
+3. Confirm the query completes successfully. It creates tables, RLS policies, the secure checkout function and sample products.
+
+STEP 3 — CREATE ADMIN LOGIN
+1. Supabase Dashboard > Authentication > Users > Add user.
+2. Create an email/password that only you control.
+3. Copy the user's UUID.
+4. SQL Editor > New query; replace UUID below and run:
+   insert into public.admin_users(user_id) values ('YOUR-AUTH-USER-UUID');
+5. Admin login on the website uses that email and password.
+Do not share the admin password in chat.
+
+STEP 4 — TEST BEFORE DEPLOYMENT
+For local testing, run a static server in this folder (for example VS Code Live Server) and open the local URL. Do not rely on double-clicking index.html if your browser blocks module/network behavior. Check:
+- Products load from Supabase.
+- A test COD order is placed and appears in Admin > Orders.
+- Admin login works only for the UUID added to admin_users.
+- Product changes persist after refresh.
+- Order status changes persist.
+Delete test orders before public launch.
+
+STEP 5 — FREE HOSTING WITH VERCEL
+1. Create/sign in to GitHub and make a private repository.
+2. Upload all files in this folder (index.html, style.css, app.js, supabase-config.js, SUPABASE_SETUP.sql, README.txt).
+3. Sign in to Vercel with GitHub > Add New > Project > import that repository.
+4. Framework Preset: Other. Build Command: leave blank. Output Directory: . (or leave default if Vercel detects static files). Deploy.
+5. Vercel gives you a free *.vercel.app address.
+6. In Supabase Dashboard > Authentication > URL Configuration, set Site URL to your Vercel URL and add that URL under Redirect URLs if requested.
+
+REMAINING STORE DETAILS
+- Replace the placeholder WhatsApp number in index.html with your real business WhatsApp number before launch.
+- Add your real product photos and descriptions in Admin > Products.
+- The current storefront accepts Cash on Delivery only. JazzCash/Easypaisa/card payments are not configured.
+- Settings/WhatsApp form is not yet persisted; update the WhatsApp URL directly in index.html for now.
+- Supabase free-tier limits and availability are controlled by Supabase; monitor project usage and backups.
+
+SECURITY
+The browser uses only the Publishable Key. RLS protects admin data. Checkout totals and prices are recalculated in the database function. Never expose the Secret/Service Role key. Since a Secret Key was pasted into chat earlier, ensure it was revoked/rotated in Supabase before launch.

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fragrances by NF — Signature</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="announcement">COMPLIMENTARY DELIVERY ON ORDERS ABOVE Rs. 5,000</div>
+<header class="site-header">
+  <a class="brand" href="#"><span>FRAGRANCES</span><small>BY NF · SIGNATURE</small></a>
+  <nav><a href="#shop">Shop</a><a href="#story">Our Story</a><a href="#contact">Contact</a></nav>
+  <div class="header-actions"><button id="accountBtn" class="text-btn">Admin</button><button id="cartBtn" class="bag">Bag <span id="cartCount">0</span></button><button class="menu-btn" id="menuBtn">☰</button></div>
+</header>
+<section class="hero">
+  <div class="hero-copy"><p class="eyebrow">THE ART OF PERSONALITY</p><h1>Leave a little<br><em>signature.</em></h1><p>Distinctive fragrances. Unforgettable presence.</p><a class="button gold" href="#shop">DISCOVER THE COLLECTION</a></div>
+  <div class="hero-art"><div class="halo"></div><div class="bottle"><div class="cap"></div><div class="bottle-label"><small>NF</small><b>SIGNATURE</b><i>EAU DE PARFUM</i></div></div><span class="art-note">SCENT IS<br>YOUR SILENT<br>INTRODUCTION.</span></div>
+</section>
+<div class="ticker">CRAFTED TO BE REMEMBERED <span>✦</span> FIND YOUR SIGNATURE <span>✦</span> FRAGRANCES BY NF</div>
+<main>
+<section id="shop" class="section shop-section"><div class="section-heading"><div><p class="eyebrow">CURATED FOR YOU</p><h2>The Collection</h2></div><p>Explore scents made to become part of your story.</p></div><div class="filters"><button class="filter active" data-filter="All">All fragrances</button><button class="filter" data-filter="For Him">For him</button><button class="filter" data-filter="For Her">For her</button><button class="filter" data-filter="Unisex">Unisex</button></div><div id="products" class="product-grid"></div></section>
+<section id="story" class="story"><div class="story-image"><div class="story-mark">NF</div></div><div class="story-copy"><p class="eyebrow">A SCENT. A STATEMENT.</p><h2>More than a fragrance.<br><em>Your signature.</em></h2><p>Fragrances by NF is built around the belief that the right scent says what words cannot. Discover expressive blends for everyday confidence and memorable occasions.</p><a href="#shop" class="underlink">EXPLORE OUR SCENTS ↗</a></div></section>
+<section class="promise"><div><b>01</b><h3>Distinctive blends</h3><p>Scents selected to stand apart.</p></div><div><b>02</b><h3>Made for moments</h3><p>From everyday wear to special nights.</p></div><div><b>03</b><h3>Personal service</h3><p>We're here to help you choose.</p></div></section>
+<section id="contact" class="contact"><p class="eyebrow">LET'S CONNECT</p><h2>Find your next signature.</h2><p>Questions about a fragrance or your order? Get in touch.</p><a class="button dark" href="https://wa.me/923000000000" target="_blank">CHAT ON WHATSAPP</a></section>
+</main>
+<footer><a class="brand light" href="#"><span>FRAGRANCES</span><small>BY NF · SIGNATURE</small></a><p>© <span id="year"></span> Fragrances by NF. All rights reserved.</p><button id="footerAdmin" class="text-btn light-text">Admin access</button></footer>
+
+<div id="cartDrawer" class="drawer"><div class="drawer-head"><h3>Your Bag</h3><button class="close" data-close="cartDrawer">×</button></div><div id="cartItems"></div><div class="cart-bottom"><div class="total"><span>Subtotal</span><b id="cartTotal">Rs. 0</b></div><button id="checkoutBtn" class="button gold full">PROCEED TO CHECKOUT</button></div></div>
+<div id="overlay" class="overlay"></div>
+<div id="checkoutModal" class="modal"><button class="close modal-close" data-close="checkoutModal">×</button><p class="eyebrow">ALMOST YOURS</p><h2>Checkout</h2><form id="checkoutForm"><label>Full name<input required name="name" placeholder="Your name"></label><label>Phone number<input required name="phone" placeholder="03XXXXXXXXX"></label><label>Delivery address<textarea required name="address" placeholder="House, street, city"></textarea></label><label>Payment method<select name="payment"><option>Cash on Delivery</option></select></label><button class="button gold full">PLACE ORDER</button></form></div>
+<div id="adminModal" class="modal admin-login"><button class="close modal-close" data-close="adminModal">×</button><p class="eyebrow">STORE MANAGEMENT</p><h2>Admin Login</h2><form id="loginForm"><label>Username<input name="username" required value="admin"></label><label>Password<input name="password" type="password" required placeholder="Enter password"></label><button class="button dark full">LOGIN TO DASHBOARD</button></form><small>Sign in with the admin email and password created in Supabase Authentication.</small></div>
+<div id="adminPanel" class="admin-panel"><div class="admin-top"><div><p class="eyebrow">FRAGRANCES BY NF</p><h2>Admin dashboard</h2></div><button id="logoutBtn" class="button outline">LOG OUT</button></div><div class="admin-tabs"><button class="tab active" data-tab="overview">Overview</button><button class="tab" data-tab="orders">Orders</button><button class="tab" data-tab="productsAdmin">Products</button><button class="tab" data-tab="settings">Store settings</button></div>
+<div id="overview" class="admin-view"><div class="stats"><div><small>Total orders</small><b id="statOrders">0</b></div><div><small>Revenue</small><b id="statRevenue">Rs. 0</b></div><div><small>Products</small><b id="statProducts">0</b></div><div><small>Pending orders</small><b id="statPending">0</b></div></div><h3>Recent orders</h3><div id="recentOrders"></div></div>
+<div id="orders" class="admin-view hidden"><div class="admin-heading"><h3>Order management</h3><button id="exportOrders" class="button outline">EXPORT CSV</button></div><div id="ordersTable"></div></div>
+<div id="productsAdmin" class="admin-view hidden"><div class="admin-heading"><h3>Manage products</h3><button id="addProduct" class="button gold">+ ADD PRODUCT</button></div><div id="adminProducts"></div><div id="productEditor" class="editor hidden"><h3 id="editorTitle">Add product</h3><form id="productForm"><input type="hidden" name="id"><div class="form-grid"><label>Product name<input name="name" required></label><label>Price (PKR)<input name="price" type="number" min="1" required></label><label>Category<select name="category"><option>For Him</option><option>For Her</option><option>Unisex</option></select></label><label>Image URL<input name="image" placeholder="https://..."></label></div><label>Description<textarea name="description"></textarea></label><div class="actions"><button class="button gold">SAVE PRODUCT</button><button type="button" id="cancelProduct" class="button outline">CANCEL</button></div></form></div></div>
+<div id="settings" class="admin-view hidden"><h3>Store settings</h3><form id="settingsForm" class="settings-form"><label>Store name<input name="storeName"></label><label>WhatsApp number (international format)<input name="whatsapp"></label><label>Free delivery threshold (PKR)<input name="threshold" type="number"></label><button class="button gold">SAVE SETTINGS</button></form><p class="notice">This starter store saves products, orders and settings in this browser's local storage. For a live multi-device store, connect a hosting service and secure database before launch.</p><button id="backupBtn" class="button outline">DOWNLOAD STORE BACKUP</button><label class="import-label">RESTORE BACKUP <input id="restoreFile" type="file" accept="application/json"></label></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="app.js"></script>
+</body></html>

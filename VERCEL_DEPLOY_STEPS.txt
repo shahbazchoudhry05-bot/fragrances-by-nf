@@ -1,0 +1,8 @@
+VERCEL FREE DEPLOYMENT
+1. Create a GitHub account and a new PRIVATE repository.
+2. Upload all files from this folder to the repository root.
+3. Sign in at https://vercel.com/signup using GitHub.
+4. Click Add New > Project and import the repository.
+5. Framework Preset: Other; Build Command: blank; Output Directory: .
+6. Click Deploy. Use the *.vercel.app URL provided by Vercel.
+7. In Supabase Authentication > URL Configuration, set Site URL to the Vercel URL.
