@@ -112,12 +112,27 @@
       <div id="adminGate" class="admin-gate">
         <p>Secure administrator access</p>
         <div class="inline-row">
-          <input type="password" id="adminPinInput" placeholder="Admin Passcode" />
+          <input type="text" id="adminUserInput" placeholder="Admin Username" autocomplete="username" />
+          <input type="password" id="adminPinInput" placeholder="Admin Password" autocomplete="current-password" />
           <button type="button" class="btn btn-gold" id="adminUnlockBtn">Unlock</button>
         </div>
+        <p id="adminLoginMsg" class="status-msg" role="status"></p>
       </div>
 
       <div id="adminWorkspace" class="hidden">
+        <div class="card-box" style="margin-bottom:18px">
+          <button type="button" class="btn btn-outline" id="toggleChangeCredsBtn">Change Admin Login</button>
+          <form id="changeCredsForm" class="form-grid hidden" style="margin-top:14px">
+            <input type="text" id="newAdminUsername" placeholder="New Admin Username" autocomplete="username" required />
+            <input type="password" id="newAdminPassword" placeholder="New Admin Password" autocomplete="new-password" required />
+            <input type="password" id="confirmAdminPassword" placeholder="Confirm New Password" autocomplete="new-password" required />
+            <div class="action-row">
+              <button type="submit" class="btn btn-gold">Save Login</button>
+              <button type="button" class="btn btn-outline" id="cancelCredsBtn">Cancel</button>
+            </div>
+            <p id="credsStatusMsg" class="status-msg" role="status"></p>
+          </form>
+        </div>
         <div class="tabs">
           <button type="button" class="tab-btn active" data-tab="tabDeals">Deals & Discounts</button>
           <button type="button" class="tab-btn" data-tab="tabAds">Promotional Ads</button>
