@@ -23,6 +23,7 @@ STEP 2 — CREATE DATABASE
 1. Supabase Dashboard > SQL Editor > New query.
 2. Open SUPABASE_SETUP.sql, copy all of it and run it.
 3. Confirm the query completes successfully. It creates tables, RLS policies, the secure checkout function and sample products.
+4. Then open SUPABASE_SETTINGS_UPGRADE.sql, copy all of it into a NEW SQL Editor query, and Run it once. This adds database-backed Store Settings.
 
 STEP 3 — CREATE ADMIN LOGIN
 1. Supabase Dashboard > Authentication > Users > Add user.
@@ -51,10 +52,10 @@ STEP 5 — FREE HOSTING WITH VERCEL
 6. In Supabase Dashboard > Authentication > URL Configuration, set Site URL to your Vercel URL and add that URL under Redirect URLs if requested.
 
 REMAINING STORE DETAILS
-- Replace the placeholder WhatsApp number in index.html with your real business WhatsApp number before launch.
+- WhatsApp is intentionally left blank. Later, enter the number in international digits (for example 923001234567) under Admin > Store settings and save; the storefront WhatsApp button will update automatically.
+- Store name, WhatsApp number and free-delivery threshold are stored in Supabase after you run SUPABASE_SETTINGS_UPGRADE.sql.
 - Add your real product photos and descriptions in Admin > Products.
 - The current storefront accepts Cash on Delivery only. JazzCash/Easypaisa/card payments are not configured.
-- Settings/WhatsApp form is not yet persisted; update the WhatsApp URL directly in index.html for now.
 - Supabase free-tier limits and availability are controlled by Supabase; monitor project usage and backups.
 
 SECURITY

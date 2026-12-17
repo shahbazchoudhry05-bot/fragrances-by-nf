@@ -1,64 +1,989 @@
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const money=n=>'Rs. '+Number(n||0).toLocaleString('en-PK');
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const seed=[
-{name:'Oud Royale',price:4200,category:'For Him',description:'Deep oud, warm amber and a confident finish.'},
-{name:'Velvet Bloom',price:3800,category:'For Her',description:'A soft floral signature with a modern edge.'},
-{name:'Noir Essence',price:4500,category:'Unisex',description:'Smoky woods and refined spice for every occasion.'},
-{name:'Amber Dusk',price:3500,category:'For Him',description:'Warm amber notes with an effortless character.'},
-{name:'Rose Élixir',price:3900,category:'For Her',description:'Elegant rose wrapped in a smooth musky base.'},
-{name:'Musk Atelier',price:3200,category:'Unisex',description:'Clean, intimate musk made for everyday wear.'}
-];
-let supa=null, products=[], orders=[], cart=JSON.parse(sessionStorage.getItem('nf_cart')||'[]'), filter='All', admin=false;
-let settings={storeName:'Fragrances by NF',whatsapp:'',threshold:5000};
-function notice(msg){alert(msg)}
-function connected(){return supa && window.NF_SUPABASE_PUBLISHABLE_KEY && !window.NF_SUPABASE_PUBLISHABLE_KEY.includes('PASTE_')}
-async function init(){
- if(!window.supabase){notice('Could not load Supabase library. Check your internet connection.');return}
- if(!window.NF_SUPABASE_URL || !window.NF_SUPABASE_PUBLISHABLE_KEY || window.NF_SUPABASE_PUBLISHABLE_KEY.includes('PASTE_')){
-   notice('Supabase configuration is missing. Check supabase-config.js.');
-   return;
- }
- supa=window.supabase.createClient(window.NF_SUPABASE_URL,window.NF_SUPABASE_PUBLISHABLE_KEY);
- await loadProducts(); renderCart(); $('#year').textContent=new Date().getFullYear();
-}
-async function loadProducts(){
- if(supa){const {data,error}=await supa.from('products').select('*').eq('active',true).order('created_at',{ascending:false});if(!error&&data?.length){products=data.map(p=>({id:p.id,name:p.name,price:p.price_pkr,category:p.category,description:p.description,image:p.image_url||''}));renderProducts();return;} if(error) console.warn(error.message);}
- products=seed.map((p,i)=>({...p,id:'demo-'+i,image:''}));renderProducts();
-}
-function saveCart(){sessionStorage.setItem('nf_cart',JSON.stringify(cart))}
-function productVisual(p){return p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}" onerror="this.style.display='none'">`:'<div class="mini-bottle"></div>'}
-function renderProducts(){let list=products.filter(p=>filter==='All'||p.category===filter);$('#products').innerHTML=list.length?list.map(p=>`<article class="product-card"><div class="product-photo">${productVisual(p)}</div><div class="product-info"><small>${esc(p.category.toUpperCase())}</small><h3>${esc(p.name)}</h3><p>${esc(p.description||'A signature fragrance by NF.')}</p><div class="product-bottom"><span class="price">${money(p.price)}</span><button class="add-btn" data-add="${esc(p.id)}">ADD TO BAG +</button></div></div></article>`).join(''):'<p>No fragrances in this category yet.</p>'}
-function renderCart(){let count=cart.reduce((a,x)=>a+x.qty,0),total=cart.reduce((a,x)=>a+x.price*x.qty,0);$('#cartCount').textContent=count;$('#cartTotal').textContent=money(total);$('#cartItems').innerHTML=cart.length?cart.map(x=>`<div class="cart-line"><div><b>${esc(x.name)}</b><p>${money(x.price)}</p><div class="qty"><button data-dec="${esc(x.id)}">−</button>${x.qty}<button data-inc="${esc(x.id)}">+</button></div></div><button class="small-btn" data-remove="${esc(x.id)}">REMOVE</button></div>`).join(''):'<p>Your bag is waiting for a signature scent.</p>';$('#checkoutBtn').disabled=!cart.length;$('#checkoutBtn').style.opacity=cart.length?1:.5}
-function addToCart(id){let p=products.find(x=>String(x.id)===String(id));if(!p)return;let x=cart.find(x=>String(x.id)===String(id));x?x.qty++:cart.push({...p,qty:1});saveCart();renderCart();openDrawer()}
-function openDrawer(){$('#cartDrawer').classList.add('open');$('#overlay').classList.add('show')}
-function closeAll(){$('#cartDrawer').classList.remove('open');$('#overlay').classList.remove('show');$$('.modal').forEach(x=>x.classList.remove('show'))}
-function showModal(id){closeAll();$('#'+id).classList.add('show');$('#overlay').classList.add('show')}
-$$('.filter').forEach(b=>b.onclick=()=>{$$('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');filter=b.dataset.filter;renderProducts()});
-document.addEventListener('click',e=>{let t=e.target.closest('[data-add],[data-inc],[data-dec],[data-remove],[data-close]');if(!t)return;if(t.dataset.add)addToCart(t.dataset.add);if(t.dataset.inc){let x=cart.find(x=>String(x.id)===t.dataset.inc);if(x)x.qty++;saveCart();renderCart()}if(t.dataset.dec){let x=cart.find(x=>String(x.id)===t.dataset.dec);if(x)x.qty--;cart=cart.filter(x=>x.qty>0);saveCart();renderCart()}if(t.dataset.remove){cart=cart.filter(x=>String(x.id)!==t.dataset.remove);saveCart();renderCart()}if(t.dataset.close)closeAll()});
-$('#cartBtn').onclick=openDrawer;$('#overlay').onclick=closeAll;$('#checkoutBtn').onclick=()=>showModal('checkoutModal');
-$('#checkoutForm').onsubmit=async e=>{e.preventDefault();if(!supa){notice('Online ordering is not configured yet. Please contact the store.');return;}let f=new FormData(e.target),payload={customer_name:f.get('name'),phone:f.get('phone'),delivery_address:f.get('address'),payment_method:'Cash on Delivery',items:cart.map(x=>({product_id:typeof x.id==='string'&&x.id.startsWith('demo-')?null:x.id,quantity:x.qty}))};let {data,error}=await supa.rpc('place_store_order',{order_data:payload});if(error){notice('Order could not be placed: '+error.message);return;}let orderNo=data?.order_number||'received';cart=[];saveCart();renderCart();closeAll();e.target.reset();notice('Thank you! Your order '+orderNo+' has been placed. We will contact you shortly.');};
-function login(){if(!supa){notice('Supabase is not configured. Add the Publishable Key first.');return;}showModal('adminModal')}
-$('#accountBtn').onclick=login;$('#footerAdmin').onclick=login;
-$('#loginForm').onsubmit=async e=>{e.preventDefault();let f=new FormData(e.target),email=f.get('username');const {error}=await supa.auth.signInWithPassword({email,password:f.get('password')});if(error){notice('Login failed: '+error.message);return;}let {data:adminRow,error:adminErr}=await supa.from('admin_users').select('user_id').limit(1);if(adminErr||!adminRow?.length){await supa.auth.signOut();notice('This account is not enabled as a store administrator.');return;}admin=true;closeAll();$('#adminPanel').classList.add('show');await loadAdmin();};
-$('#logoutBtn').onclick=async()=>{if(supa)await supa.auth.signOut();admin=false;$('#adminPanel').classList.remove('show')};
-$$('.tab').forEach(b=>b.onclick=()=>{$$('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');$$('.admin-view').forEach(x=>x.classList.add('hidden'));$('#'+b.dataset.tab).classList.remove('hidden');if(b.dataset.tab==='orders')renderOrders();if(b.dataset.tab==='productsAdmin')renderAdminProducts();if(b.dataset.tab==='overview')renderOverview()});
-async function loadAdmin(){await Promise.all([loadAdminProducts(),loadOrders()]);renderOverview();renderOrders();renderAdminProducts();}
-async function loadAdminProducts(){let {data,error}=await supa.from('products').select('*').order('created_at',{ascending:false});if(error){notice(error.message);return;}products=(data||[]).map(p=>({id:p.id,name:p.name,price:p.price_pkr,category:p.category,description:p.description,image:p.image_url||'',active:p.active}));renderProducts();}
-async function loadOrders(){let {data,error}=await supa.from('orders').select('*,order_items(*)').order('created_at',{ascending:false});if(error){notice(error.message);return;}orders=(data||[]).map(o=>({id:o.order_number,date:o.created_at,customer:o.customer_name,phone:o.phone,address:o.delivery_address,total:o.total_pkr,status:o.status,items:(o.order_items||[]).map(i=>({name:i.product_name,qty:i.quantity,price:i.unit_price_pkr}))}));}
-function renderOverview(){let total=orders.filter(o=>o.status!=='Cancelled').reduce((a,o)=>a+o.total,0);$('#statOrders').textContent=orders.length;$('#statRevenue').textContent=money(total);$('#statProducts').textContent=products.filter(p=>p.active!==false).length;$('#statPending').textContent=orders.filter(o=>o.status==='Pending').length;$('#recentOrders').innerHTML=tableHTML(orders.slice(0,5),false)}
-function tableHTML(list,actions){if(!list.length)return '<p>No orders received yet.</p>';return `<div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th>${actions?'<th>Action</th>':''}</tr></thead><tbody>${list.map(o=>`<tr><td><b>${esc(o.id)}</b><br><small>${esc(o.phone)}</small></td><td>${esc(o.customer)}<br><small>${esc(o.address)}</small></td><td>${new Date(o.date).toLocaleDateString()}</td><td>${o.items.map(i=>esc(i.name)+' × '+i.qty).join('<br>')}</td><td>${money(o.total)}</td><td>${actions?`<select class="status-select" data-status="${esc(o.id)}">${['Pending','Confirmed','Processing','Shipped','Delivered','Cancelled'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select>`:esc(o.status)}</td>${actions?`<td><button class="small-btn" data-delete-order="${esc(o.id)}">Delete</button></td>`:''}</tr>`).join('')}</tbody></table></div>`}
-function renderOrders(){$('#ordersTable').innerHTML=tableHTML(orders,true);$('#recentOrders').innerHTML=tableHTML(orders.slice(0,5),false)}
-document.addEventListener('change',async e=>{if(e.target.dataset.status){let {error}=await supa.from('orders').update({status:e.target.value}).eq('order_number',e.target.dataset.status);if(error)notice(error.message);else{await loadOrders();renderOverview();renderOrders();}}});
-document.addEventListener('click',async e=>{let b=e.target.closest('[data-delete-order]');if(b&&confirm('Delete this order?')){let {error}=await supa.from('orders').delete().eq('order_number',b.dataset.deleteOrder);if(error)notice(error.message);else{await loadOrders();renderOverview();renderOrders();}}});
-function renderAdminProducts(){$('#adminProducts').innerHTML=products.map(p=>`<div class="admin-product"><span><b>${esc(p.name)}</b> · ${money(p.price)} · ${esc(p.category)} ${p.active===false?'· Hidden':''}</span><span><button class="small-btn" data-edit="${esc(p.id)}">Edit</button><button class="small-btn" data-del-product="${esc(p.id)}">Delete</button></span></div>`).join('')||'<p>No products yet.</p>'}
-function editor(show){$('#productEditor').classList.toggle('hidden',!show)}
-$('#addProduct').onclick=()=>{let f=$('#productForm');f.reset();f.id.value='';$('#editorTitle').textContent='Add product';editor(true);$('#productEditor').scrollIntoView({behavior:'smooth'})};$('#cancelProduct').onclick=()=>editor(false);
-document.addEventListener('click',async e=>{let b=e.target.closest('[data-edit],[data-del-product]');if(!b)return;if(b.dataset.delProduct){if(confirm('Delete this product?')){let {error}=await supa.from('products').delete().eq('id',b.dataset.delProduct);if(error)notice(error.message);else{await loadAdminProducts();renderAdminProducts();renderOverview();}}}if(b.dataset.edit){let p=products.find(x=>String(x.id)===b.dataset.edit),f=$('#productForm');f.id.value=p.id;f.name.value=p.name;f.price.value=p.price;f.category.value=p.category;f.image.value=p.image||'';f.description.value=p.description||'';$('#editorTitle').textContent='Edit product';editor(true);$('#productEditor').scrollIntoView({behavior:'smooth'})}});
-$('#productForm').onsubmit=async e=>{e.preventDefault();let f=new FormData(e.target),id=f.get('id'),p={name:f.get('name'),price_pkr:Number(f.get('price')),category:f.get('category'),image_url:f.get('image')||null,description:f.get('description')||'',active:true};let q=id?supa.from('products').update(p).eq('id',id):supa.from('products').insert(p);let {error}=await q;if(error){notice(error.message);return;}await loadAdminProducts();renderAdminProducts();renderOverview();editor(false);e.target.reset();notice('Product saved.');};
-$('#settingsForm').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);settings={storeName:f.get('storeName'),whatsapp:f.get('whatsapp'),threshold:Number(f.get('threshold'))};notice('These display settings are not yet stored in the database. Update the WhatsApp link in index.html before launch.');};
-$('#exportOrders').onclick=()=>{let rows=[['Order','Customer','Phone','Address','Date','Items','Total','Status'],...orders.map(o=>[o.id,o.customer,o.phone,o.address,o.date,o.items.map(i=>i.name+' x '+i.qty).join('; '),o.total,o.status])];download('nf-orders.csv',rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv')};
-function download(name,data,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
-$('#backupBtn').onclick=()=>download('nf-products-backup.json',JSON.stringify(products,null,2),'application/json');$('#restoreFile').onchange=()=>notice('Restore is disabled in the connected version. Add products through the admin panel.');
-$('#menuBtn').onclick=()=>document.querySelector('.site-header nav').classList.toggle('show');
-init();
+(() => {
+  const cfg = window.NF_SUPABASE_CONFIG || {};
+  const hasSupabase =
+    cfg.url &&
+    cfg.anonKey &&
+    !cfg.url.includes("YOUR-PROJECT-ID") &&
+    window.supabase;
+
+  const sb = hasSupabase ? window.supabase.createClient(cfg.url, cfg.anonKey) : null;
+
+  const DEFAULT_PAYMENTS = [
+    {
+      id: "jazzcash",
+      label: "JazzCash",
+      account_title: "Fragrances by NF",
+      account_number: "0300-0000000",
+      iban: "",
+      instructions: "Transfer the final discounted bill and enter your JazzCash Transaction ID.",
+      enabled: true
+    },
+    {
+      id: "easypaisa",
+      label: "Easypaisa",
+      account_title: "Fragrances by NF",
+      account_number: "0345-0000000",
+      iban: "",
+      instructions: "Transfer the final discounted bill and enter your Easypaisa Transaction ID.",
+      enabled: true
+    },
+    {
+      id: "bank",
+      label: "Bank Transfer",
+      account_title: "Fragrances by NF – Signature",
+      account_number: "0000-00000000",
+      iban: "PK00XXXX0000000000000000",
+      instructions: "Transfer the final discounted bill to the bank account / IBAN above.",
+      enabled: true
+    },
+    {
+      id: "cod",
+      label: "Cash on Delivery",
+      account_title: "",
+      account_number: "",
+      iban: "",
+      instructions: "Pay the discounted bill amount in cash upon delivery.",
+      enabled: true
+    }
+  ];
+
+  const SEED_PRODUCTS = [
+    {
+      id: "p-oud-royale",
+      name: "Oud Royale Extrait (100ml)",
+      category: "Signature",
+      price: 8500,
+      discount_percent: 20,
+      deal_type: "limited",
+      deal_label: "Flash Weekend Offer",
+      offer_starts_at: null,
+      offer_ends_at: null,
+      image_url: "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=900&q=80",
+      description: "Rich smoky agarwood layered with warm amber and spiced saffron.",
+      is_active: true
+    },
+    {
+      id: "p-velvet-duo",
+      name: "Velvet Rose Duo (2 x 50ml)",
+      category: "Bundle",
+      price: 9000,
+      discount_percent: 30,
+      deal_type: "bogo",
+      deal_label: "Buy 1 Get 1 Free",
+      offer_starts_at: null,
+      offer_ends_at: null,
+      image_url: "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=900&q=80",
+      description: "Damask rose and sandalwood crafted for day-to-evening wear.",
+      is_active: true
+    },
+    {
+      id: "p-discovery-3",
+      name: "Signature Trio Set (3 x 30ml)",
+      category: "Bundle",
+      price: 12000,
+      discount_percent: 10,
+      deal_type: "b2g1",
+      deal_label: "Buy 2 Get 1 Free",
+      offer_starts_at: null,
+      offer_ends_at: null,
+      image_url: "https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=900&q=80",
+      description: "Three best-selling signature scents in a gift-ready box.",
+      is_active: true
+    }
+  ];
+
+  const SEED_ADS = [
+    {
+      id: "ad-1",
+      heading: "Signature Deals & Up to 50% Off",
+      description: "Explore Buy 1 Get 1 Free, Buy 2 Get 1 Free, and limited-time bundle offers—discounts apply directly to your order bill.",
+      button_text: "Shop Deals",
+      image_url: "https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=1200&q=80",
+      target_type: "deal",
+      target_value: "all",
+      is_active: true
+    }
+  ];
+
+  const state = {
+    products: [],
+    ads: [],
+    cart: JSON.parse(localStorage.getItem("nf_cart") || "[]"),
+    settings: {
+      brand_name: "Fragrances by NF – Signature",
+      currency: "PKR",
+      payment_methods: DEFAULT_PAYMENTS
+    },
+    dealFilter: "all",
+    discountFilter: "all",
+    activeAdIndex: 0,
+    adminUnlocked: false
+  };
+
+  const DEAL_NAMES = {
+    none: "",
+    bogo: "Buy 1 Get 1 Free",
+    b2g1: "Buy 2 Get 1 Free",
+    limited: "Limited Time Deal",
+    bundle: "Bundle Offer"
+  };
+
+  function isOfferExpired(product) {
+    if (!product.offer_ends_at) return false;
+    return new Date(product.offer_ends_at).getTime() < Date.now();
+  }
+
+  function isOfferNotStarted(product) {
+    if (!product.offer_starts_at) return false;
+    return new Date(product.offer_starts_at).getTime() > Date.now();
+  }
+
+  function getEffectiveDiscount(product) {
+    if (isOfferExpired(product) || isOfferNotStarted(product)) return 0;
+    const d = Number(product.discount_percent || 0);
+    return [10, 20, 30, 50].includes(d) ? d : 0;
+  }
+
+  function getEffectiveDealType(product) {
+    if (isOfferExpired(product) || isOfferNotStarted(product)) return "none";
+    return product.deal_type || "none";
+  }
+
+  function getUnitSalePrice(product) {
+    const orig = Number(product.price || 0);
+    const disc = getEffectiveDiscount(product);
+    return Math.round((orig * (1 - disc / 100)) * 100) / 100;
+  }
+
+  // Enforced bill calculation: handles % discount AND BOGO / B2G1 free items on actual order total
+  function calculateOrderBill(cartItems) {
+    let subtotalOriginal = 0;
+    let discountedSubtotal = 0;
+    let freeItemsSavings = 0;
+
+    const lineDetails = cartItems.map((item) => {
+      const prod = state.products.find((p) => p.id === item.productId) || item.snapshot;
+      const qty = Math.max(1, Number(item.qty || 1));
+      const origUnit = Number(prod.price || 0);
+      const discPct = getEffectiveDiscount(prod);
+      const saleUnit = Math.round((origUnit * (1 - discPct / 100)) * 100) / 100;
+      const dealType = getEffectiveDealType(prod);
+
+      let freeUnits = 0;
+      if (dealType === "bogo") {
+        // Every 2nd unit is free (1 free per pair)
+        freeUnits = Math.floor(qty / 2);
+      } else if (dealType === "b2g1") {
+        // Every 3rd unit is free (1 free per group of 3)
+        freeUnits = Math.floor(qty / 3);
+      }
+
+      const paidUnits = Math.max(0, qty - freeUnits);
+      const itemOrigTotal = origUnit * qty;
+      const itemSaleBeforeFree = saleUnit * qty;
+      const itemFreeValue = freeUnits * saleUnit;
+      const itemFinalTotal = Math.max(0, Math.round((saleUnit * paidUnits) * 100) / 100);
+
+      subtotalOriginal += itemOrigTotal;
+      discountedSubtotal += itemFinalTotal;
+      freeItemsSavings += itemFreeValue;
+
+      return {
+        ...item,
+        name: prod.name,
+        qty,
+        freeUnits,
+        origUnit,
+        saleUnit,
+        discPct,
+        dealType,
+        itemFinalTotal
+      };
+    });
+
+    subtotalOriginal = Math.round(subtotalOriginal * 100) / 100;
+    discountedSubtotal = Math.round(discountedSubtotal * 100) / 100;
+    freeItemsSavings = Math.round(freeItemsSavings * 100) / 100;
+    const totalDiscountAmount = Math.max(0, Math.round((subtotalOriginal - discountedSubtotal) * 100) / 100);
+
+    return {
+      lineDetails,
+      subtotalOriginal,
+      freeItemsSavings,
+      discountAmount: totalDiscountAmount,
+      finalTotal: discountedSubtotal
+    };
+  }
+
+  function fmtMoney(amount) {
+    const cur = state.settings.currency || "PKR";
+    return `${cur} ${Number(amount || 0).toLocaleString()}`;
+  }
+
+  function saveCartLocal() {
+    localStorage.setItem("nf_cart", JSON.stringify(state.cart));
+    updateCartBadge();
+  }
+
+  function updateCartBadge() {
+    const totalQty = state.cart.reduce((sum, i) => sum + Number(i.qty || 1), 0);
+    document.getElementById("cartCount").textContent = totalQty;
+  }
+
+  // Upload file to Supabase Storage bucket, with local preview fallback if unconfigured
+  async function uploadToSupabaseStorage(file, folder) {
+    if (!file) return null;
+    if (!sb) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(file);
+      });
+    }
+    const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const path = `${folder}/${Date.now()}_${cleanName}`;
+    const { error } = await sb.storage.from(cfg.bucket || "nf-media").upload(path, file, {
+      upsert: false
+    });
+    if (error) throw error;
+    const { data } = sb.storage.from(cfg.bucket || "nf-media").getPublicUrl(path);
+    return data.publicUrl;
+  }
+
+  async function loadAllData() {
+    if (sb) {
+      const [prodsRes, adsRes, setRes] = await Promise.all([
+        sb.from("products").select("*").order("created_at", { ascending: false }),
+        sb.from("promotional_ads").select("*").order("sort_order", { ascending: true }),
+        sb.from("store_settings").select("*").eq("id", "default").maybeSingle()
+      ]);
+      state.products = prodsRes.data && prodsRes.data.length ? prodsRes.data : SEED_PRODUCTS;
+      state.ads = adsRes.data && adsRes.data.length ? adsRes.data : SEED_ADS;
+      if (setRes.data) {
+        state.settings = {
+          brand_name: setRes.data.brand_name || "Fragrances by NF – Signature",
+          currency: setRes.data.currency || "PKR",
+          payment_methods: Array.isArray(setRes.data.payment_methods) && setRes.data.payment_methods.length
+            ? setRes.data.payment_methods
+            : DEFAULT_PAYMENTS
+        };
+      }
+    } else {
+      state.products = JSON.parse(localStorage.getItem("nf_products") || "null") || SEED_PRODUCTS;
+      state.ads = JSON.parse(localStorage.getItem("nf_ads") || "null") || SEED_ADS;
+      const savedSet = JSON.parse(localStorage.getItem("nf_settings") || "null");
+      if (savedSet) state.settings = savedSet;
+    }
+
+    document.getElementById("brandTitle").textContent = state.settings.brand_name;
+    document.title = state.settings.brand_name;
+    renderAll();
+  }
+
+  function persistLocalFallback() {
+    if (!sb) {
+      localStorage.setItem("nf_products", JSON.stringify(state.products));
+      localStorage.setItem("nf_ads", JSON.stringify(state.ads));
+      localStorage.setItem("nf_settings", JSON.stringify(state.settings));
+    }
+  }
+
+  function renderPromoAds() {
+    const activeAds = state.ads.filter((a) => a.is_active !== false);
+    const stage = document.getElementById("promoBannerStage");
+    const dots = document.getElementById("promoDots");
+
+    if (!activeAds.length) {
+      stage.innerHTML = `<div class="card-box"><p>No active promotional ads right now.</p></div>`;
+      dots.innerHTML = "";
+      return;
+    }
+
+    if (state.activeAdIndex >= activeAds.length) state.activeAdIndex = 0;
+    const ad = activeAds[state.activeAdIndex];
+
+    stage.innerHTML = `
+      <div class="promo-banner" data-ad-id="${ad.id}">
+        <img src="${ad.image_url}" alt="${escapeHtml(ad.heading)}" />
+        <div class="promo-content">
+          <h3>${escapeHtml(ad.heading)}</h3>
+          <p>${escapeHtml(ad.description || "")}</p>
+          <div><button type="button" class="btn btn-gold">${escapeHtml(ad.button_text || "Shop Now")}</button></div>
+        </div>
+      </div>
+    `;
+
+    stage.querySelector(".promo-banner").addEventListener("click", () => handleAdClick(ad));
+
+    dots.innerHTML = activeAds
+      .map((_, idx) => `<button type="button" class="dot-btn ${idx === state.activeAdIndex ? "active" : ""}" data-dot="${idx}"></button>`)
+      .join("");
+
+    dots.querySelectorAll("[data-dot]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeAdIndex = Number(btn.dataset.dot);
+        renderPromoAds();
+      });
+    });
+  }
+
+  function handleAdClick(ad) {
+    if (ad.target_type === "deal") {
+      state.dealFilter = ad.target_value || "all";
+      document.querySelectorAll("#dealFilters .pill").forEach((p) =>
+        p.classList.toggle("active", p.dataset.deal === state.dealFilter)
+      );
+      renderDeals();
+      document.getElementById("deals-section").scrollIntoView({ behavior: "smooth" });
+    } else if (ad.target_type === "product" && ad.target_value) {
+      const targetProd = state.products.find((p) => p.id === ad.target_value);
+      if (targetProd) {
+        addToCart(targetProd.id);
+        openModal("cartModal");
+        return;
+      }
+      document.getElementById("catalog-section").scrollIntoView({ behavior: "smooth" });
+    } else {
+      document.getElementById("catalog-section").scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
+  function renderProductCard(p) {
+    const expired = isOfferExpired(p);
+    const disc = getEffectiveDiscount(p);
+    const dealType = getEffectiveDealType(p);
+    const salePrice = getUnitSalePrice(p);
+    const dealText = p.deal_label || DEAL_NAMES[dealType] || "";
+
+    return `
+      <article class="card">
+        <div class="card-media">
+          <img src="${p.image_url || "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=800&q=80"}" alt="${escapeHtml(p.name)}" />
+          <div class="badge-row">
+            ${disc > 0 ? `<span class="badge badge-disc">${disc}% OFF</span>` : ""}
+            ${dealText ? `<span class="badge badge-deal">${escapeHtml(dealText)}</span>` : ""}
+            ${expired ? `<span class="badge badge-expired">Offer Ended</span>` : ""}
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="card-title">${escapeHtml(p.name)}</div>
+          <p class="card-desc">${escapeHtml(p.description || "")}</p>
+          <div class="price-line">
+            <span class="sale-price">${fmtMoney(salePrice)}</span>
+            ${disc > 0 ? `<span class="orig-price">${fmtMoney(p.price)}</span>` : ""}
+          </div>
+          ${p.offer_ends_at && !expired ? `<div class="deal-note">Ends: ${new Date(p.offer_ends_at).toLocaleString()}</div>` : ""}
+          <button type="button" class="btn btn-gold" data-add="${p.id}">Add to Bag</button>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderDeals() {
+    const activeProducts = state.products.filter((p) => p.is_active !== false);
+    const dealProducts = activeProducts.filter((p) => {
+      const dt = getEffectiveDealType(p);
+      const disc = getEffectiveDiscount(p);
+      const hasAnyDeal = dt !== "none" || disc > 0;
+      if (!hasAnyDeal) return false;
+      if (state.dealFilter === "all") return true;
+      return dt === state.dealFilter;
+    });
+
+    const grid = document.getElementById("dealsGrid");
+    grid.innerHTML = dealProducts.length
+      ? dealProducts.map(renderProductCard).join("")
+      : `<p class="card-desc">No active deals in this filter right now.</p>`;
+    bindAddButtons(grid);
+  }
+
+  function renderProducts() {
+    const activeProducts = state.products.filter((p) => {
+      if (p.is_active === false) return false;
+      if (state.discountFilter === "all") return true;
+      return getEffectiveDiscount(p) === Number(state.discountFilter);
+    });
+
+    const grid = document.getElementById("productsGrid");
+    grid.innerHTML = activeProducts.length
+      ? activeProducts.map(renderProductCard).join("")
+      : `<p class="card-desc">No fragrances match this discount filter.</p>`;
+    bindAddButtons(grid);
+  }
+
+  function bindAddButtons(container) {
+    container.querySelectorAll("[data-add]").forEach((btn) => {
+      btn.addEventListener("click", () => addToCart(btn.dataset.add));
+    });
+  }
+
+  function addToCart(productId) {
+    const prod = state.products.find((p) => p.id === productId);
+    if (!prod) return;
+    const existing = state.cart.find((i) => i.productId === productId);
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      state.cart.push({
+        productId,
+        qty: 1,
+        snapshot: { ...prod }
+      });
+    }
+    saveCartLocal();
+    renderCart();
+  }
+
+  function renderCart() {
+    const listEl = document.getElementById("cartItemsList");
+    const billEl = document.getElementById("billSummary");
+
+    if (!state.cart.length) {
+      listEl.innerHTML = `<p class="card-desc">Your bag is empty.</p>`;
+      billEl.innerHTML = "";
+      return;
+    }
+
+    const bill = calculateOrderBill(state.cart);
+    listEl.innerHTML = bill.lineDetails
+      .map(
+        (line) => `
+        <div class="admin-row">
+          <div>
+            <strong>${escapeHtml(line.name)}</strong>
+            <div class="card-desc">
+              Unit: ${fmtMoney(line.saleUnit)} ${line.discPct > 0 ? `(was ${fmtMoney(line.origUnit)}, ${line.discPct}% off)` : ""}
+              ${line.freeUnits > 0 ? `• <strong>${line.freeUnits} Free Item(s) applied</strong>` : ""}
+            </div>
+          </div>
+          <div class="inline-row">
+            <button type="button" class="btn btn-sm" data-qty="${line.productId}" data-delta="-1">-</button>
+            <span>${line.qty}</span>
+            <button type="button" class="btn btn-sm" data-qty="${line.productId}" data-delta="1">+</button>
+            <strong>${fmtMoney(line.itemFinalTotal)}</strong>
+          </div>
+        </div>
+      `
+      )
+      .join("");
+
+    listEl.querySelectorAll("[data-qty]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const pid = btn.dataset.qty;
+        const delta = Number(btn.dataset.delta);
+        const item = state.cart.find((i) => i.productId === pid);
+        if (!item) return;
+        item.qty += delta;
+        if (item.qty <= 0) state.cart = state.cart.filter((i) => i.productId !== pid);
+        saveCartLocal();
+        renderCart();
+      });
+    });
+
+    billEl.innerHTML = `
+      <div class="bill-row"><span>Original Subtotal</span><span>${fmtMoney(bill.subtotalOriginal)}</span></div>
+      <div class="bill-row"><span>Total Discount & Free-Item Savings</span><span>- ${fmtMoney(bill.discountAmount)}</span></div>
+      <div class="bill-row bill-total"><span>Final Order Bill</span><span>${fmtMoney(bill.finalTotal)}</span></div>
+    `;
+
+    renderPaymentMethodDropdown();
+  }
+
+  function renderPaymentMethodDropdown() {
+    const sel = document.getElementById("paymentMethodSelect");
+    const enabledMethods = (state.settings.payment_methods || []).filter((m) => m.enabled !== false);
+    sel.innerHTML = enabledMethods
+      .map((m) => `<option value="${m.id}">${escapeHtml(m.label)}</option>`)
+      .join("");
+    updatePaymentInstructions();
+  }
+
+  function updatePaymentInstructions() {
+    const selId = document.getElementById("paymentMethodSelect").value;
+    const method = (state.settings.payment_methods || []).find((m) => m.id === selId);
+    const box = document.getElementById("paymentInstructionsBox");
+    if (!method) {
+      box.innerHTML = "";
+      return;
+    }
+    box.innerHTML = `
+      <strong>${escapeHtml(method.label)} Details</strong><br/>
+      ${method.account_title ? `Title: <strong>${escapeHtml(method.account_title)}</strong><br/>` : ""}
+      ${method.account_number ? `Account / Number: <strong>${escapeHtml(method.account_number)}</strong><br/>` : ""}
+      ${method.iban ? `IBAN: <strong>${escapeHtml(method.iban)}</strong><br/>` : ""}
+      <span>${escapeHtml(method.instructions || "")}</span>
+    `;
+  }
+
+  // Admin rendering & actions
+  function renderAdminAll() {
+    renderAdminProducts();
+    renderAdminAds();
+    renderPaymentEditor();
+  }
+
+  function renderAdminProducts() {
+    const el = document.getElementById("adminProductsList");
+    el.innerHTML = state.products
+      .map((p) => {
+        const expired = isOfferExpired(p);
+        return `
+          <div class="admin-row">
+            <div>
+              <strong>${escapeHtml(p.name)}</strong> — ${fmtMoney(p.price)}
+              <span class="badge badge-disc">${getEffectiveDiscount(p)}% OFF</span>
+              <span class="badge badge-deal">${escapeHtml(DEAL_NAMES[p.deal_type] || "Standard")}</span>
+              ${expired ? `<span class="badge badge-expired">Expired</span>` : ""}
+            </div>
+            <div class="inline-row">
+              <button type="button" class="btn btn-sm btn-outline" data-edit-prod="${p.id}">Edit</button>
+              <button type="button" class="btn btn-sm" data-expire-prod="${p.id}">Expire Offer</button>
+              <button type="button" class="btn btn-sm btn-danger" data-del-prod="${p.id}">Delete</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    el.querySelectorAll("[data-edit-prod]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = state.products.find((x) => x.id === btn.dataset.editProd);
+        if (!p) return;
+        document.getElementById("editProductId").value = p.id;
+        document.getElementById("prodName").value = p.name;
+        document.getElementById("prodCategory").value = p.category || "Signature";
+        document.getElementById("prodPrice").value = p.price;
+        document.getElementById("prodDiscount").value = String(p.discount_percent || 0);
+        document.getElementById("prodDealType").value = p.deal_type || "none";
+        document.getElementById("prodDealLabel").value = p.deal_label || "";
+        document.getElementById("prodStart").value = toLocalInput(p.offer_starts_at);
+        document.getElementById("prodEnd").value = toLocalInput(p.offer_ends_at);
+        document.getElementById("prodImageUrl").value = p.image_url || "";
+        document.getElementById("prodDesc").value = p.description || "";
+        document.getElementById("dealFormTitle").textContent = "Editing Product / Deal";
+      });
+    });
+
+    el.querySelectorAll("[data-expire-prod]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const p = state.products.find((x) => x.id === btn.dataset.expireProd);
+        if (!p) return;
+        const patch = {
+          discount_percent: 0,
+          deal_type: "none",
+          deal_label: "",
+          offer_ends_at: new Date().toISOString()
+        };
+        if (sb) await sb.from("products").update(patch).eq("id", p.id);
+        Object.assign(p, patch);
+        persistLocalFallback();
+        renderAll();
+      });
+    });
+
+    el.querySelectorAll("[data-del-prod]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.delProd;
+        if (sb) await sb.from("products").delete().eq("id", id);
+        state.products = state.products.filter((x) => x.id !== id);
+        persistLocalFallback();
+        renderAll();
+      });
+    });
+  }
+
+  function renderAdminAds() {
+    const el = document.getElementById("adminAdsList");
+    el.innerHTML = state.ads
+      .map(
+        (ad) => `
+        <div class="admin-row">
+          <div>
+            <strong>${escapeHtml(ad.heading)}</strong>
+            <span class="badge ${ad.is_active !== false ? "badge-deal" : "badge-expired"}">
+              ${ad.is_active !== false ? "Active" : "Inactive"}
+            </span>
+          </div>
+          <div class="inline-row">
+            <button type="button" class="btn btn-sm btn-outline" data-toggle-ad="${ad.id}">
+              ${ad.is_active !== false ? "Deactivate" : "Activate"}
+            </button>
+            <button type="button" class="btn btn-sm btn-danger" data-del-ad="${ad.id}">Delete</button>
+          </div>
+        </div>
+      `
+      )
+      .join("");
+
+    el.querySelectorAll("[data-toggle-ad]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const ad = state.ads.find((x) => x.id === btn.dataset.toggleAd);
+        if (!ad) return;
+        ad.is_active = ad.is_active === false ? true : false;
+        if (sb) await sb.from("promotional_ads").update({ is_active: ad.is_active }).eq("id", ad.id);
+        persistLocalFallback();
+        renderAll();
+      });
+    });
+
+    el.querySelectorAll("[data-del-ad]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.delAd;
+        if (sb) await sb.from("promotional_ads").delete().eq("id", id);
+        state.ads = state.ads.filter((x) => x.id !== id);
+        persistLocalFallback();
+        renderAll();
+      });
+    });
+  }
+
+  function renderPaymentEditor() {
+    document.getElementById("storeBrandInput").value = state.settings.brand_name || "";
+    document.getElementById("storeCurrencyInput").value = state.settings.currency || "PKR";
+
+    const editor = document.getElementById("paymentMethodsEditor");
+    editor.innerHTML = state.settings.payment_methods
+      .map(
+        (m, idx) => `
+        <div class="card-box" data-pm-idx="${idx}">
+          <label class="checkbox-inline">
+            <input type="checkbox" class="pm-enabled" ${m.enabled !== false ? "checked" : ""} />
+            <strong>${escapeHtml(m.label)}</strong>
+          </label>
+          <input type="text" class="pm-label" value="${escapeAttr(m.label)}" placeholder="Method Label" />
+          <input type="text" class="pm-title" value="${escapeAttr(m.account_title || "")}" placeholder="Account Title" />
+          <input type="text" class="pm-number" value="${escapeAttr(m.account_number || "")}" placeholder="Account / Mobile Number" />
+          <input type="text" class="pm-iban" value="${escapeAttr(m.iban || "")}" placeholder="IBAN (optional)" />
+          <input type="text" class="pm-inst" value="${escapeAttr(m.instructions || "")}" placeholder="Payment Instructions" />
+        </div>
+      `
+      )
+      .join("");
+  }
+
+  function toLocalInput(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function toIsoOrNull(val) {
+    return val ? new Date(val).toISOString() : null;
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function escapeAttr(str) {
+    return escapeHtml(str).replace(/'/g, "&#39;");
+  }
+
+  function openModal(id) {
+    const el = document.getElementById(id);
+    el.classList.remove("hidden");
+    el.setAttribute("aria-hidden", "false");
+    if (id === "cartModal") renderCart();
+  }
+
+  function closeModal(id) {
+    const el = document.getElementById(id);
+    el.classList.add("hidden");
+    el.setAttribute("aria-hidden", "true");
+  }
+
+  function renderAll() {
+    renderPromoAds();
+    renderDeals();
+    renderProducts();
+    updateCartBadge();
+    if (state.adminUnlocked) renderAdminAll();
+  }
+
+  // Event listeners
+  document.getElementById("openCartBtn").addEventListener("click", () => openModal("cartModal"));
+  document.getElementById("openAdminBtn").addEventListener("click", () => openModal("adminModal"));
+  document.querySelectorAll("[data-close]").forEach((btn) => {
+    btn.addEventListener("click", () => closeModal(btn.dataset.close));
+  });
+
+  document.querySelectorAll("#dealFilters .pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      document.querySelectorAll("#dealFilters .pill").forEach((p) => p.classList.remove("active"));
+      pill.classList.add("active");
+      state.dealFilter = pill.dataset.deal;
+      renderDeals();
+    });
+  });
+
+  document.querySelectorAll("#discountFilters .pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      document.querySelectorAll("#discountFilters .pill").forEach((p) => p.classList.remove("active"));
+      pill.classList.add("active");
+      state.discountFilter = pill.dataset.disc;
+      renderProducts();
+    });
+  });
+
+  document.getElementById("paymentMethodSelect").addEventListener("change", updatePaymentInstructions);
+
+  document.getElementById("checkoutForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!state.cart.length) return;
+    const bill = calculateOrderBill(state.cart);
+    const payload = {
+      customer_name: document.getElementById("custName").value.trim(),
+      customer_phone: document.getElementById("custPhone").value.trim(),
+      customer_address: document.getElementById("custAddress").value.trim(),
+      payment_method: document.getElementById("paymentMethodSelect").value,
+      payment_reference: document.getElementById("paymentRef").value.trim(),
+      items: bill.lineDetails,
+      subtotal_original: bill.subtotalOriginal,
+      discount_amount: bill.discountAmount,
+      final_total: bill.finalTotal,
+      status: "pending"
+    };
+
+    if (sb) {
+      const { error } = await sb.from("orders").insert(payload);
+      if (error) {
+        document.getElementById("orderStatusMsg").textContent = `Order error: ${error.message}`;
+        return;
+      }
+    }
+
+    state.cart = [];
+    saveCartLocal();
+    renderCart();
+    e.target.reset();
+    document.getElementById("orderStatusMsg").textContent =
+      `Order confirmed! Discounted Final Bill: ${fmtMoney(payload.finalTotal)} (Saved ${fmtMoney(payload.discountAmount)}).`;
+  });
+
+  // Admin Unlock & Tabs
+  document.getElementById("adminUnlockBtn").addEventListener("click", () => {
+    const pin = document.getElementById("adminPinInput").value;
+    if (!cfg.adminPin || pin === cfg.adminPin) {
+      state.adminUnlocked = true;
+      document.getElementById("adminGate").classList.add("hidden");
+      document.getElementById("adminWorkspace").classList.remove("hidden");
+      renderAdminAll();
+    } else {
+      alert("Incorrect passcode.");
+    }
+  });
+
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // Save Product / Deal
+  document.getElementById("dealProductForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const file = document.getElementById("prodImageFile").files[0];
+    let imgUrl = document.getElementById("prodImageUrl").value.trim();
+    if (file) imgUrl = await uploadToSupabaseStorage(file, "products");
+
+    const editId = document.getElementById("editProductId").value;
+    const record = {
+      name: document.getElementById("prodName").value.trim(),
+      category: document.getElementById("prodCategory").value.trim() || "Signature",
+      price: Number(document.getElementById("prodPrice").value || 0),
+      discount_percent: Number(document.getElementById("prodDiscount").value || 0),
+      deal_type: document.getElementById("prodDealType").value,
+      deal_label: document.getElementById("prodDealLabel").value.trim(),
+      offer_starts_at: toIsoOrNull(document.getElementById("prodStart").value),
+      offer_ends_at: toIsoOrNull(document.getElementById("prodEnd").value),
+      image_url: imgUrl,
+      description: document.getElementById("prodDesc").value.trim(),
+      is_active: true
+    };
+
+    if (sb) {
+      if (editId) {
+        const { data } = await sb.from("products").update(record).eq("id", editId).select().single();
+        state.products = state.products.map((p) => (p.id === editId ? data : p));
+      } else {
+        const { data } = await sb.from("products").insert(record).select().single();
+        if (data) state.products.unshift(data);
+      }
+    } else if (editId) {
+      state.products = state.products.map((p) => (p.id === editId ? { ...p, ...record } : p));
+    } else {
+      state.products.unshift({ id: `p-${Date.now()}`, ...record });
+    }
+
+    persistLocalFallback();
+    document.getElementById("resetDealFormBtn").click();
+    renderAll();
+  });
+
+  document.getElementById("resetDealFormBtn").addEventListener("click", () => {
+    document.getElementById("dealProductForm").reset();
+    document.getElementById("editProductId").value = "";
+    document.getElementById("dealFormTitle").textContent = "Create / Edit Product Deal & Discount";
+  });
+
+  // Save Promotional Ad
+  document.getElementById("promoAdForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const file = document.getElementById("adImageFile").files[0];
+    let imgUrl = document.getElementById("adImageUrl").value.trim();
+    if (file) imgUrl = await uploadToSupabaseStorage(file, "ads");
+    if (!imgUrl) imgUrl = "https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=1200&q=80";
+
+    const adRecord = {
+      heading: document.getElementById("adHeading").value.trim(),
+      description: document.getElementById("adDesc").value.trim(),
+      button_text: document.getElementById("adButtonText").value.trim() || "Explore Offer",
+      image_url: imgUrl,
+      target_type: document.getElementById("adTargetType").value,
+      target_value: document.getElementById("adTargetValue").value.trim(),
+      is_active: document.getElementById("adActive").checked
+    };
+
+    if (sb) {
+      const { data } = await sb.from("promotional_ads").insert(adRecord).select().single();
+      if (data) state.ads.push(data);
+    } else {
+      state.ads.push({ id: `ad-${Date.now()}`, ...adRecord });
+    }
+
+    persistLocalFallback();
+    e.target.reset();
+    renderAll();
+  });
+
+  // Save Editable Online Payment Details
+  document.getElementById("paymentSettingsForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const brandName = document.getElementById("storeBrandInput").value.trim() || "Fragrances by NF – Signature";
+    const currency = document.getElementById("storeCurrencyInput").value.trim() || "PKR";
+
+    const updatedMethods = Array.from(document.querySelectorAll("#paymentMethodsEditor [data-pm-idx]")).map((box, idx) => {
+      const base = state.settings.payment_methods[idx] || {};
+      return {
+        ...base,
+        enabled: box.querySelector(".pm-enabled").checked,
+        label: box.querySelector(".pm-label").value.trim() || base.label,
+        account_title: box.querySelector(".pm-title").value.trim(),
+        account_number: box.querySelector(".pm-number").value.trim(),
+        iban: box.querySelector(".pm-iban").value.trim(),
+        instructions: box.querySelector(".pm-inst").value.trim()
+      };
+    });
+
+    state.settings = { brand_name: brandName, currency, payment_methods: updatedMethods };
+
+    if (sb) {
+      await sb.from("store_settings").upsert({
+        id: "default",
+        brand_name: brandName,
+        currency,
+        payment_methods: updatedMethods,
+        updated_at: new Date().toISOString()
+      });
+    }
+    persistLocalFallback();
+    document.getElementById("brandTitle").textContent = brandName;
+    renderPaymentMethodDropdown();
+    alert("Online payment details saved.");
+  });
+
+  loadAllData();
+const CREDS_STORAGE_KEY = "nf_admin_credentials";
+
+  function getAdminCredentials() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CREDS_STORAGE_KEY) || "null");
+      if (saved && saved.username && saved.password) {
+        return { username: String(saved.username), password: String(saved.password) };
+      }
+    } catch (_) {
+      // ignore storage parse errors
+    }
+    return {
+      username: String(cfg.adminUsername || "admin"),
+      password: String(cfg.adminPin || "NF2026")
+    };
+  }
+
+  function saveAdminCredentials(username, password) {
+    localStorage.setItem(
+      CREDS_STORAGE_KEY,
+      JSON.stringify({ username: username.trim(), password: password })
+    );
+  }
+
+  document.getElementById("adminUnlockBtn").addEventListener("click", () => {
+    const enteredUser = document.getElementById("adminUserInput").value.trim();
+    const enteredPass = document.getElementById("adminPinInput").value;
+    const msgEl = document.getElementById("adminLoginMsg");
+    const creds = getAdminCredentials();
+
+    if (enteredUser === creds.username && enteredPass === creds.password) {
+      state.adminUnlocked = true;
+      msgEl.textContent = "";
+      document.getElementById("adminGate").classList.add("hidden");
+      document.getElementById("adminWorkspace").classList.remove("hidden");
+      renderAdminAll();
+    } else {
+      msgEl.textContent = "Invalid username or password.";
+    }
+  });
+
+  document.getElementById("toggleChangeCredsBtn").addEventListener("click", () => {
+    const form = document.getElementById("changeCredsForm");
+    const creds = getAdminCredentials();
+    document.getElementById("newAdminUsername").value = creds.username;
+    document.getElementById("newAdminPassword").value = "";
+    document.getElementById("confirmAdminPassword").value = "";
+    document.getElementById("credsStatusMsg").textContent = "";
+    form.classList.toggle("hidden");
+  });
+
+  document.getElementById("cancelCredsBtn").addEventListener("click", () => {
+    document.getElementById("changeCredsForm").classList.add("hidden");
+    document.getElementById("credsStatusMsg").textContent = "";
+  });
+
+  document.getElementById("changeCredsForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const newUser = document.getElementById("newAdminUsername").value.trim();
+    const newPass = document.getElementById("newAdminPassword").value;
+    const confirmPass = document.getElementById("confirmAdminPassword").value;
+    const msgEl = document.getElementById("credsStatusMsg");
+
+    if (!newUser) {
+      msgEl.style.color = "#ff9485";
+      msgEl.textContent = "Username cannot be empty.";
+      return;
+    }
+    if (newPass.length < 4) {
+      msgEl.style.color = "#ff9485";
+      msgEl.textContent = "Password must be at least 4 characters.";
+      return;
+    }
+    if (newPass !== confirmPass) {
+      msgEl.style.color = "#ff9485";
+      msgEl.textContent = "Passwords do not match.";
+      return;
+    }
+
+    saveAdminCredentials(newUser, newPass);
+    msgEl.style.color = "var(--ok)";
+    msgEl.textContent = "Username and password updated.";
+    document.getElementById("newAdminPassword").value = "";
+    document.getElementById("confirmAdminPassword").value = "";
+  });
+})();

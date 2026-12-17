@@ -1,8 +1,6 @@
-VERCEL FREE DEPLOYMENT
-1. Create a GitHub account and a new PRIVATE repository.
-2. Upload all files from this folder to the repository root.
-3. Sign in at https://vercel.com/signup using GitHub.
-4. Click Add New > Project and import the repository.
-5. Framework Preset: Other; Build Command: blank; Output Directory: .
-6. Click Deploy. Use the *.vercel.app URL provided by Vercel.
-7. In Supabase Authentication > URL Configuration, set Site URL to the Vercel URL.
+VERCEL REDEPLOY
+1. Extract all files in this ZIP directly into your GitHub repository root. index.html must be visible at the root.
+2. Ensure SUPABASE_SETUP.sql and SUPABASE_SETTINGS_UPGRADE.sql are run in Supabase SQL Editor (the setup script once; the settings upgrade once).
+3. In Vercel: Framework Preset = Other; Build Command blank; Output Directory = .
+4. Redeploy from Vercel.
+5. Test admin login, products, a test COD order, and Admin > Store settings. WhatsApp remains blank until you add it there.
