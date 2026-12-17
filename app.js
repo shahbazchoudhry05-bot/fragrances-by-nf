@@ -275,42 +275,31 @@
     document.getElementById("newOrdersStat").textContent = orders.filter(o => ["pending","new"].includes(String(o.status||"pending").toLowerCase())).length;
     document.getElementById("totalSalesStat").textContent = fmtMoney(revenue);
     const host = document.getElementById("adminOrdersList");
-    if (!orders.length) { host.innerHTML = '<p class="muted">No orders received yet.</p>'; return; }
+    if (!orders.length) { host.innerHTML = '<p class="muted">No orders received yet. New orders will appear here.</p>'; return; }
     host.innerHTML = orders.map(o => {
       const oid = String(o.id || "");
-      const items = Array.isArray(o.items) ? o.items.map(i => `${escapeHtml(i.name || "Item")} × ${Number(i.qty||1)}`).join(", ") : "";
+      const orderNo = String(o.order_number || (`NF-${oid.slice(0,8).toUpperCase()}`));
+      const items = Array.isArray(o.items) ? o.items.map(i => `<li>${escapeHtml(i.name || "Item")} × ${Number(i.qty||1)}${Number(i.freeUnits||0) ? ` (${Number(i.freeUnits)} free)` : ""} — ${fmtMoney(i.itemFinalTotal || 0)}</li>`).join("") : '<li>Item details unavailable</li>';
       const status = String(o.status || "pending").toLowerCase();
+      const proof = o.payment_screenshot_url ? `<a class="payment-proof-link" href="${escapeHtml(o.payment_screenshot_url)}" target="_blank" rel="noopener"><img class="payment-proof-thumb" src="${escapeHtml(o.payment_screenshot_url)}" alt="Payment proof for ${escapeHtml(orderNo)}" />Open full payment screenshot</a>` : '<p class="muted">No payment screenshot uploaded.</p>';
       return `<article class="admin-order-card" data-order-id="${escapeHtml(oid)}">
-        <div class="admin-order-top"><div><strong>Order #${escapeHtml(oid.slice(0,8).toUpperCase())}</strong><small>${new Date(o.created_at || Date.now()).toLocaleString()}</small></div><b>${fmtMoney(o.final_total)}</b></div>
-        <p><strong>${escapeHtml(o.customer_name||"")}</strong> · ${escapeHtml(o.customer_phone||"")}</p>
-        <p>${escapeHtml(o.customer_address||"")}</p><p class="order-items">${items}</p>
-        <p>Payment: ${escapeHtml(o.payment_method||"")} · Ref: ${escapeHtml(o.payment_reference||"—")}</p>
-        ${o.payment_screenshot_url ? `<p><a href="${escapeHtml(o.payment_screenshot_url)}" target="_blank" rel="noopener">View payment screenshot</a></p>` : '<p class="muted">No payment screenshot attached.</p>'}
+        <div class="admin-order-top"><div><strong>${escapeHtml(orderNo)}</strong><small>Placed: ${new Date(o.created_at || Date.now()).toLocaleString()}</small></div><b>${fmtMoney(o.final_total)}</b></div>
+        <div class="order-detail-grid"><p><strong>Customer:</strong> ${escapeHtml(o.customer_name||"Not provided")}</p><p><strong>Phone:</strong> ${escapeHtml(o.customer_phone||"Not provided")}</p><p class="span-2"><strong>Delivery address:</strong> ${escapeHtml(o.customer_address||"Not provided")}</p><p><strong>Payment:</strong> ${escapeHtml(o.payment_method||"Not provided")}</p><p><strong>Transaction reference:</strong> ${escapeHtml(o.payment_reference||"—")}</p><p><strong>Subtotal:</strong> ${fmtMoney(o.subtotal_original||0)}</p><p><strong>Discount:</strong> ${fmtMoney(o.discount_amount||0)}</p></div>
+        <p><strong>Products ordered:</strong></p><ul class="order-items-list">${items}</ul>
+        <div class="payment-proof-panel"><strong>Payment screenshot / receipt</strong>${proof}</div>
         <div class="order-admin-controls">
-          <label>Status<select class="order-status-select">
-            ${["pending","confirmed","processing","shipped","delivered","cancelled"].map(s=>`<option value="${s}" ${status===s?"selected":""}>${s[0].toUpperCase()+s.slice(1)}</option>`).join("")}
-          </select></label>
+          <label>Status<select class="order-status-select">${["pending","confirmed","processing","shipped","delivered","cancelled"].map(x=>`<option value="${x}" ${status===x?"selected":""}>${x[0].toUpperCase()+x.slice(1)}</option>`).join("")}</select></label>
           <label>Tracking number<input class="order-tracking-input" value="${escapeHtml(o.tracking_number||"")}" placeholder="e.g. NF-2026-0001" /></label>
           <button type="button" class="btn btn-gold save-order-btn">Save Update</button>
         </div>
-        ${o.tracking_number ? `<p class="tracking-ref">Customer tracking: <strong>${escapeHtml(o.tracking_number)}</strong></p>` : ""}
       </article>`;
     }).join("");
     host.querySelectorAll(".save-order-btn").forEach(btn => btn.addEventListener("click", async () => {
-      const card = btn.closest(".admin-order-card");
-      const id = card.dataset.orderId;
-      const status = card.querySelector(".order-status-select").value;
-      const tracking = card.querySelector(".order-tracking-input").value.trim();
-      const patch = { status, tracking_number: tracking };
-      if (sb) {
-        const { error } = await sb.from("orders").update(patch).eq("id", id);
-        if (error) { alert("Could not update order: " + error.message); return; }
-      } else {
-        state.orders = state.orders.map(o => String(o.id)===id ? {...o,...patch}:o);
-        localStorage.setItem("nf_orders",JSON.stringify(state.orders));
-      }
-      await loadOrders();
-      alert("Order updated.");
+      const card = btn.closest(".admin-order-card"); const id = card.dataset.orderId;
+      const patch = { status: card.querySelector(".order-status-select").value, tracking_number: card.querySelector(".order-tracking-input").value.trim() };
+      if (sb) { const { error } = await sb.from("orders").update(patch).eq("id", id); if (error) { alert("Could not update order: " + error.message); return; } }
+      else { state.orders = state.orders.map(o => String(o.id)===id ? {...o,...patch}:o); localStorage.setItem("nf_orders",JSON.stringify(state.orders)); }
+      await loadOrders(); alert("Order updated.");
     }));
   }
 
@@ -322,15 +311,18 @@
     box.textContent = "Searching…";
     let found = null;
     if (sb) {
-      let q = await sb.from("orders").select("id,status,tracking_number,created_at,final_total").eq("tracking_number",term).maybeSingle();
-      if (!q.data && /^[0-9a-f-]{20,}$/i.test(term)) q = await sb.from("orders").select("id,status,tracking_number,created_at,final_total").eq("id",term).maybeSingle();
+      let q = await sb.from("orders").select("id,order_number,status,tracking_number,created_at,final_total").eq("order_number",term).maybeSingle();
+      if (!q.data) q = await sb.from("orders").select("id,order_number,status,tracking_number,created_at,final_total").eq("tracking_number",term).maybeSingle();
+      if (!q.data && /^[0-9a-f-]{20,}$/i.test(term)) q = await sb.from("orders").select("id,order_number,status,tracking_number,created_at,final_total").eq("id",term).maybeSingle();
+      if (q.error) { box.textContent = "Tracking is temporarily unavailable. Please contact the store with your order number."; return; }
       found = q.data;
     } else {
       const list = JSON.parse(localStorage.getItem("nf_orders") || "[]");
-      found = list.find(o => String(o.tracking_number||"").toLowerCase()===term.toLowerCase() || String(o.id)===term);
+      found = list.find(o => String(o.order_number||"").toLowerCase()===term.toLowerCase() || String(o.tracking_number||"").toLowerCase()===term.toLowerCase() || String(o.id)===term);
     }
-    if (!found) { box.textContent = "Order not found. Please check your order ID or tracking number."; return; }
-    box.innerHTML = `<div class="track-card"><span>Order #${escapeHtml(String(found.id).slice(0,8).toUpperCase())}</span><strong>${escapeHtml(String(found.status||"pending").toUpperCase())}</strong><p>Tracking number: ${escapeHtml(found.tracking_number||"Not assigned yet")}</p><p>Order date: ${new Date(found.created_at||Date.now()).toLocaleString()}</p><p>Total: ${fmtMoney(found.final_total)}</p></div>`;
+    if (!found) { box.textContent = "Order not found. Please check your order number or tracking number."; return; }
+    const displayNo = found.order_number || `NF-${String(found.id).slice(0,8).toUpperCase()}`;
+    box.innerHTML = `<div class="track-card"><span>${escapeHtml(displayNo)}</span><strong>${escapeHtml(String(found.status||"pending").toUpperCase())}</strong><p>Courier tracking number: ${escapeHtml(found.tracking_number||"Not assigned yet")}</p><p>Order date: ${new Date(found.created_at||Date.now()).toLocaleString()}</p><p>Total: ${fmtMoney(found.final_total)}</p></div>`;
   });
 
   async function loadAllData() {
@@ -820,9 +812,17 @@
     if (!state.cart.length) return;
     const bill = calculateOrderBill(state.cart);
     const proofFile = document.getElementById("paymentProofFile").files[0];
+    const selectedPayment = document.getElementById("paymentMethodSelect").value;
+    if (selectedPayment !== "cod" && !proofFile) {
+      document.getElementById("orderStatusMsg").textContent = "Please upload your payment screenshot for online payment.";
+      return;
+    }
     let proofUrl = "";
-    if (proofFile) {
-      proofUrl = await uploadToSupabaseStorage(proofFile, "payment-proofs") || "";
+    try {
+      if (proofFile) proofUrl = await uploadToSupabaseStorage(proofFile, "payment-proofs") || "";
+    } catch (uploadError) {
+      document.getElementById("orderStatusMsg").textContent = "Payment screenshot upload failed: " + uploadError.message;
+      return;
     }
     const payload = {
       customer_name: document.getElementById("custName").value.trim(),
@@ -847,7 +847,7 @@
       }
       state.orders.unshift(insertedOrder);
     } else {
-      const localOrder = { ...payload, id: `NF-${Date.now()}`, created_at: new Date().toISOString() };
+      const localOrder = { ...payload, id: `NF-${Date.now()}`, order_number: `NF-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`, created_at: new Date().toISOString() };
       state.orders.unshift(localOrder);
       localStorage.setItem("nf_orders", JSON.stringify(state.orders));
     }

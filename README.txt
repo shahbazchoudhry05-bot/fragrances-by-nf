@@ -68,3 +68,12 @@ ORDER HISTORY / TRACKING UPGRADE
 3. Deploy all files to the same GitHub repository connected to Vercel.
 4. Admin Panel > Orders & Sales displays orders, payment proof, totals, statuses and tracking numbers.
 5. Customers can use Track Order with the full order UUID or assigned tracking number.
+
+
+ORDER SYSTEM UPDATE
+1. Run ORDERS_TRACKING_UPGRADE.sql in Supabase SQL Editor. It adds systematic NF-YYYY-000001 order numbers and backfills existing orders.
+2. Confirm the nf-media Storage bucket is public for viewing uploaded receipt images.
+3. Restore your own Supabase project URL and publishable/anon key in supabase-config.js. Never put a service-role/secret key in browser code.
+4. Upload all extracted website files to the existing GitHub repository and wait for Vercel deployment.
+5. Test a small online payment order. The checkout requires a screenshot for non-COD payment. Admin order cards show item lines, customer details, bill, payment reference and screenshot.
+IMPORTANT: Admin access and customer tracking must be secured with Supabase Auth/RLS or server-side RPC before public production use. Do not create unrestricted public order read/update policies.
