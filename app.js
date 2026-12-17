@@ -108,6 +108,7 @@
   const state = {
     products: [],
     ads: [],
+    orders: [],
     cart: JSON.parse(localStorage.getItem("nf_cart") || "[]"),
     settings: {
       brand_name: "Fragrances by NF – Signature",
@@ -249,6 +250,88 @@
     const { data } = sb.storage.from(cfg.bucket || "nf-media").getPublicUrl(path);
     return data.publicUrl;
   }
+
+
+  async function loadOrders() {
+    if (sb) {
+      const { data, error } = await sb.from("orders").select("*").order("created_at", { ascending: false });
+      if (error) {
+        document.getElementById("adminOrdersList").textContent =
+          "Could not load orders. Run the supplied ORDERS_TRACKING_UPGRADE.sql in Supabase SQL Editor. " + error.message;
+        return;
+      }
+      state.orders = data || [];
+    } else {
+      state.orders = JSON.parse(localStorage.getItem("nf_orders") || "[]");
+    }
+    renderOrdersDashboard();
+  }
+
+  function renderOrdersDashboard() {
+    const orders = state.orders || [];
+    const active = orders.filter(o => String(o.status || "pending").toLowerCase() !== "cancelled");
+    const revenue = active.reduce((sum,o) => sum + Number(o.final_total || 0),0);
+    document.getElementById("totalOrdersStat").textContent = orders.length;
+    document.getElementById("newOrdersStat").textContent = orders.filter(o => ["pending","new"].includes(String(o.status||"pending").toLowerCase())).length;
+    document.getElementById("totalSalesStat").textContent = fmtMoney(revenue);
+    const host = document.getElementById("adminOrdersList");
+    if (!orders.length) { host.innerHTML = '<p class="muted">No orders received yet.</p>'; return; }
+    host.innerHTML = orders.map(o => {
+      const oid = String(o.id || "");
+      const items = Array.isArray(o.items) ? o.items.map(i => `${escapeHtml(i.name || "Item")} × ${Number(i.qty||1)}`).join(", ") : "";
+      const status = String(o.status || "pending").toLowerCase();
+      return `<article class="admin-order-card" data-order-id="${escapeHtml(oid)}">
+        <div class="admin-order-top"><div><strong>Order #${escapeHtml(oid.slice(0,8).toUpperCase())}</strong><small>${new Date(o.created_at || Date.now()).toLocaleString()}</small></div><b>${fmtMoney(o.final_total)}</b></div>
+        <p><strong>${escapeHtml(o.customer_name||"")}</strong> · ${escapeHtml(o.customer_phone||"")}</p>
+        <p>${escapeHtml(o.customer_address||"")}</p><p class="order-items">${items}</p>
+        <p>Payment: ${escapeHtml(o.payment_method||"")} · Ref: ${escapeHtml(o.payment_reference||"—")}</p>
+        ${o.payment_screenshot_url ? `<p><a href="${escapeHtml(o.payment_screenshot_url)}" target="_blank" rel="noopener">View payment screenshot</a></p>` : '<p class="muted">No payment screenshot attached.</p>'}
+        <div class="order-admin-controls">
+          <label>Status<select class="order-status-select">
+            ${["pending","confirmed","processing","shipped","delivered","cancelled"].map(s=>`<option value="${s}" ${status===s?"selected":""}>${s[0].toUpperCase()+s.slice(1)}</option>`).join("")}
+          </select></label>
+          <label>Tracking number<input class="order-tracking-input" value="${escapeHtml(o.tracking_number||"")}" placeholder="e.g. NF-2026-0001" /></label>
+          <button type="button" class="btn btn-gold save-order-btn">Save Update</button>
+        </div>
+        ${o.tracking_number ? `<p class="tracking-ref">Customer tracking: <strong>${escapeHtml(o.tracking_number)}</strong></p>` : ""}
+      </article>`;
+    }).join("");
+    host.querySelectorAll(".save-order-btn").forEach(btn => btn.addEventListener("click", async () => {
+      const card = btn.closest(".admin-order-card");
+      const id = card.dataset.orderId;
+      const status = card.querySelector(".order-status-select").value;
+      const tracking = card.querySelector(".order-tracking-input").value.trim();
+      const patch = { status, tracking_number: tracking };
+      if (sb) {
+        const { error } = await sb.from("orders").update(patch).eq("id", id);
+        if (error) { alert("Could not update order: " + error.message); return; }
+      } else {
+        state.orders = state.orders.map(o => String(o.id)===id ? {...o,...patch}:o);
+        localStorage.setItem("nf_orders",JSON.stringify(state.orders));
+      }
+      await loadOrders();
+      alert("Order updated.");
+    }));
+  }
+
+  document.getElementById("refreshOrdersBtn").addEventListener("click", loadOrders);
+  document.getElementById("trackOrderForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const term = document.getElementById("trackOrderInput").value.trim();
+    const box = document.getElementById("trackOrderResult");
+    box.textContent = "Searching…";
+    let found = null;
+    if (sb) {
+      let q = await sb.from("orders").select("id,status,tracking_number,created_at,final_total").eq("tracking_number",term).maybeSingle();
+      if (!q.data && /^[0-9a-f-]{20,}$/i.test(term)) q = await sb.from("orders").select("id,status,tracking_number,created_at,final_total").eq("id",term).maybeSingle();
+      found = q.data;
+    } else {
+      const list = JSON.parse(localStorage.getItem("nf_orders") || "[]");
+      found = list.find(o => String(o.tracking_number||"").toLowerCase()===term.toLowerCase() || String(o.id)===term);
+    }
+    if (!found) { box.textContent = "Order not found. Please check your order ID or tracking number."; return; }
+    box.innerHTML = `<div class="track-card"><span>Order #${escapeHtml(String(found.id).slice(0,8).toUpperCase())}</span><strong>${escapeHtml(String(found.status||"pending").toUpperCase())}</strong><p>Tracking number: ${escapeHtml(found.tracking_number||"Not assigned yet")}</p><p>Order date: ${new Date(found.created_at||Date.now()).toLocaleString()}</p><p>Total: ${fmtMoney(found.final_total)}</p></div>`;
+  });
 
   async function loadAllData() {
     if (sb) {
@@ -736,12 +819,19 @@
     e.preventDefault();
     if (!state.cart.length) return;
     const bill = calculateOrderBill(state.cart);
+    const proofFile = document.getElementById("paymentProofFile").files[0];
+    let proofUrl = "";
+    if (proofFile) {
+      proofUrl = await uploadToSupabaseStorage(proofFile, "payment-proofs") || "";
+    }
     const payload = {
       customer_name: document.getElementById("custName").value.trim(),
       customer_phone: document.getElementById("custPhone").value.trim(),
       customer_address: document.getElementById("custAddress").value.trim(),
       payment_method: document.getElementById("paymentMethodSelect").value,
       payment_reference: document.getElementById("paymentRef").value.trim(),
+      payment_screenshot_url: proofUrl,
+      tracking_number: "",
       items: bill.lineDetails,
       subtotal_original: bill.subtotalOriginal,
       discount_amount: bill.discountAmount,
@@ -750,11 +840,16 @@
     };
 
     if (sb) {
-      const { error } = await sb.from("orders").insert(payload);
+      const { data: insertedOrder, error } = await sb.from("orders").insert(payload).select().single();
       if (error) {
         document.getElementById("orderStatusMsg").textContent = `Order error: ${error.message}`;
         return;
       }
+      state.orders.unshift(insertedOrder);
+    } else {
+      const localOrder = { ...payload, id: `NF-${Date.now()}`, created_at: new Date().toISOString() };
+      state.orders.unshift(localOrder);
+      localStorage.setItem("nf_orders", JSON.stringify(state.orders));
     }
 
     state.cart = [];
@@ -762,22 +857,10 @@
     renderCart();
     e.target.reset();
     document.getElementById("orderStatusMsg").textContent =
-      `Order confirmed! Discounted Final Bill: ${fmtMoney(payload.finalTotal)} (Saved ${fmtMoney(payload.discountAmount)}).`;
+      `Order confirmed! Your order ID is ${state.orders[0]?.id}. Final Bill: ${fmtMoney(payload.finalTotal)}. Save this ID to track your order.`;
   });
 
-  // Admin Unlock & Tabs
-  document.getElementById("adminUnlockBtn").addEventListener("click", () => {
-    const pin = document.getElementById("adminPinInput").value;
-    if (!cfg.adminPin || pin === cfg.adminPin) {
-      state.adminUnlocked = true;
-      document.getElementById("adminGate").classList.add("hidden");
-      document.getElementById("adminWorkspace").classList.remove("hidden");
-      renderAdminAll();
-    } else {
-      alert("Incorrect passcode.");
-    }
-  });
-
+  // Admin tabs
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -937,6 +1020,7 @@ const CREDS_STORAGE_KEY = "nf_admin_credentials";
       document.getElementById("adminGate").classList.add("hidden");
       document.getElementById("adminWorkspace").classList.remove("hidden");
       renderAdminAll();
+      loadOrders();
     } else {
       msgEl.textContent = "Invalid username or password.";
     }

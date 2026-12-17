@@ -75,6 +75,17 @@
     </section>
   </main>
 
+
+  <!-- Customer Order Tracking -->
+  <section id="track-order-section" class="section tracking-section">
+    <div class="section-head"><h2>Track Your Order</h2><p>Enter your order number or tracking number to see the latest update.</p></div>
+    <form id="trackOrderForm" class="track-form">
+      <input id="trackOrderInput" type="text" placeholder="Order ID / Tracking Number" required />
+      <button class="btn btn-gold" type="submit">Track Order</button>
+    </form>
+    <div id="trackOrderResult" class="track-result" aria-live="polite"></div>
+  </section>
+
   <!-- Cart & Checkout Drawer/Modal -->
   <div id="cartModal" class="modal hidden" aria-hidden="true">
     <div class="modal-card modal-lg">
@@ -94,6 +105,10 @@
         <select id="paymentMethodSelect" class="span-2" required></select>
         <div id="paymentInstructionsBox" class="payment-info span-2"></div>
         <input type="text" id="paymentRef" class="span-2" placeholder="Transaction ID / Reference (required for online transfer)" />
+        <label class="span-2 upload-proof-label">Payment Screenshot / Receipt
+          <input type="file" id="paymentProofFile" accept="image/*" />
+        </label>
+        <p class="span-2 muted">Upload a clear payment screenshot for JazzCash, Easypaisa or bank transfer.</p>
 
         <button type="submit" class="btn btn-gold span-2">Place Order with Discounted Total</button>
       </form>
@@ -137,6 +152,7 @@
           <button type="button" class="tab-btn active" data-tab="tabDeals">Deals & Discounts</button>
           <button type="button" class="tab-btn" data-tab="tabAds">Promotional Ads</button>
           <button type="button" class="tab-btn" data-tab="tabPayments">Online Payment Details</button>
+          <button type="button" class="tab-btn" data-tab="tabOrders">Orders & Sales</button>
         </div>
 
         <!-- Tab 1: Deals & Discounts -->
@@ -229,6 +245,20 @@
             <h4>Promotional Ads Manager</h4>
             <div id="adminAdsList" class="admin-list"></div>
           </div>
+        </div>
+
+        <!-- Orders, order history and sales dashboard -->
+        <div id="tabOrders" class="tab-panel">
+          <div class="orders-dashboard">
+            <div class="sales-stat"><span>Total Orders</span><strong id="totalOrdersStat">0</strong></div>
+            <div class="sales-stat"><span>New / Pending</span><strong id="newOrdersStat">0</strong></div>
+            <div class="sales-stat"><span>Total Sales (excludes cancelled)</span><strong id="totalSalesStat">PKR 0</strong></div>
+          </div>
+          <div class="orders-toolbar">
+            <h4>Order History</h4>
+            <button type="button" class="btn btn-outline" id="refreshOrdersBtn">Refresh Orders</button>
+          </div>
+          <div id="adminOrdersList" class="admin-orders-list">Loading orders…</div>
         </div>
 
         <!-- Tab 3: Editable Online Payment Details -->

@@ -60,3 +60,11 @@ REMAINING STORE DETAILS
 
 SECURITY
 The browser uses only the Publishable Key. RLS protects admin data. Checkout totals and prices are recalculated in the database function. Never expose the Secret/Service Role key. Since a Secret Key was pasted into chat earlier, ensure it was revoked/rotated in Supabase before launch.
+
+
+ORDER HISTORY / TRACKING UPGRADE
+1. Run ORDERS_TRACKING_UPGRADE.sql in Supabase SQL Editor.
+2. Ensure your existing Supabase project URL and anon/publishable key remain in supabase-config.js.
+3. Deploy all files to the same GitHub repository connected to Vercel.
+4. Admin Panel > Orders & Sales displays orders, payment proof, totals, statuses and tracking numbers.
+5. Customers can use Track Order with the full order UUID or assigned tracking number.
