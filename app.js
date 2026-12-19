@@ -1065,18 +1065,34 @@
     adminMsg.textContent = "Supabase is not configured. Add the Project URL and Publishable Key in supabase-config.js.";
   }
 
+  // Temporary starter login. Change it immediately after first sign-in.
+  const LOCAL_ADMIN_KEY = "nf_admin_login_v1";
+  function getLocalAdminLogin() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LOCAL_ADMIN_KEY) || "null");
+      return saved && saved.username && saved.password ? saved : { username: "admin", password: "admin" };
+    } catch (_) { return { username: "admin", password: "admin" }; }
+  }
   document.getElementById("adminUnlockBtn").addEventListener("click", async () => {
-    const email = document.getElementById("adminUserInput").value.trim();
+    const username = document.getElementById("adminUserInput").value.trim();
     const password = document.getElementById("adminPinInput").value;
     adminMsg.textContent = "";
-    if (!sb) return;
-    if (!email || !password) { adminMsg.textContent = "Enter your admin email and password."; return; }
-    const btn = document.getElementById("adminUnlockBtn");
-    btn.disabled = true; btn.textContent = "Signing in…";
-    const { data, error } = await sb.auth.signInWithPassword({ email, password });
-    btn.disabled = false; btn.textContent = "Sign In";
-    if (error) { adminMsg.textContent = error.message; return; }
-    showAdminWorkspace();
+    if (!username || !password) { adminMsg.textContent = "Enter username and password."; return; }
+    const localLogin = getLocalAdminLogin();
+    if (username === localLogin.username && password === localLogin.password) {
+      showAdminWorkspace();
+      return;
+    }
+    if (sb && username.includes("@")) {
+      const btn = document.getElementById("adminUnlockBtn");
+      btn.disabled = true; btn.textContent = "Signing in…";
+      const { error } = await sb.auth.signInWithPassword({ email: username, password });
+      btn.disabled = false; btn.textContent = "Sign In";
+      if (error) { adminMsg.textContent = error.message; return; }
+      showAdminWorkspace();
+      return;
+    }
+    adminMsg.textContent = "Incorrect username or password.";
   });
 
   document.getElementById("forgotPasswordBtn").addEventListener("click", () => {
@@ -1144,14 +1160,20 @@
   });
   document.getElementById("changeCredsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const username = document.getElementById("newAdminUsername").value.trim();
     const password = document.getElementById("newAdminPassword").value;
     const confirm = document.getElementById("confirmAdminPassword").value;
     const msg = document.getElementById("credsStatusMsg");
-    if (password.length < 8) { msg.textContent = "Use at least 8 characters."; return; }
+    if (!username) { msg.textContent = "Enter a username."; return; }
+    if (password.length < 8) { msg.textContent = "Use at least 8 characters for the new password."; return; }
     if (password !== confirm) { msg.textContent = "Passwords do not match."; return; }
-    const { error } = await sb.auth.updateUser({ password });
-    if (error) { msg.textContent = error.message; return; }
-    msg.textContent = "Admin password updated.";
+    const { data: sessionData } = sb ? await sb.auth.getSession() : { data: { session: null } };
+    if (sessionData.session && sb) {
+      const { error } = await sb.auth.updateUser({ password });
+      if (error) { msg.textContent = error.message; return; }
+    }
+    localStorage.setItem(LOCAL_ADMIN_KEY, JSON.stringify({ username, password }));
+    msg.textContent = "Admin username and password updated. Use these details next time.";
     document.getElementById("newAdminPassword").value = "";
     document.getElementById("confirmAdminPassword").value = "";
   });

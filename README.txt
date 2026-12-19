@@ -103,3 +103,9 @@ IMPORTANT: The configured key is the public Publishable Key you previously suppl
 
 PASSWORD RESET LANDING PAGE (UPDATED)
 After deploying, in Supabase Dashboard > Authentication > URL Configuration, set Site URL to https://fragrances-by-nf.vercel.app and add this exact Redirect URL: https://fragrances-by-nf.vercel.app/reset-password.html . The reset email now targets this dedicated page instead of the homepage. Request a fresh reset email after deployment; old emails may still point to the previous redirect.
+
+
+TEMPORARY ADMIN LOGIN
+Username: admin
+Password: admin
+After signing in, open Change Admin Login to set your own username and a new password (8+ characters). This temporary browser-side login is not suitable as a permanent secure production credential. Anyone who knows the default can access the admin panel until you change it. For stronger security, configure Supabase Auth and database Row Level Security.
