@@ -99,3 +99,7 @@ ADMIN PASSWORD RESET (NEW)
 6. Then sign in using your admin email and new password. The old browser-local username/password login is no longer used.
 
 IMPORTANT: The configured key is the public Publishable Key you previously supplied. If it has been rotated, replace it with the current Publishable Key from Supabase > Project Settings > API. Never use an sb_secret_ or service_role key in the browser.
+
+
+PASSWORD RESET LANDING PAGE (UPDATED)
+After deploying, in Supabase Dashboard > Authentication > URL Configuration, set Site URL to https://fragrances-by-nf.vercel.app and add this exact Redirect URL: https://fragrances-by-nf.vercel.app/reset-password.html . The reset email now targets this dedicated page instead of the homepage. Request a fresh reset email after deployment; old emails may still point to the previous redirect.

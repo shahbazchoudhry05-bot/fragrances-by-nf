@@ -1094,7 +1094,7 @@
     if (!email) { msg.textContent = "Enter your admin email address."; return; }
     const btn = document.getElementById("sendResetLinkBtn");
     btn.disabled = true; btn.textContent = "Sending…";
-    const redirectTo = window.location.origin + window.location.pathname + "?reset=1";
+    const redirectTo = window.location.origin + "/reset-password.html";
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
     btn.disabled = false; btn.textContent = "Send Reset Link";
     msg.textContent = error ? error.message : "If this email belongs to an account, a password reset link has been sent. Check your inbox and spam folder.";
