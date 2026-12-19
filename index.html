@@ -125,24 +125,48 @@
       </div>
 
       <div id="adminGate" class="admin-gate">
-        <p>Secure administrator access</p>
+        <p>Secure administrator access — Supabase account</p>
         <div class="inline-row">
-          <input type="text" id="adminUserInput" placeholder="Admin Username" autocomplete="username" />
+          <input type="email" id="adminUserInput" placeholder="Admin Email" autocomplete="username" />
           <input type="password" id="adminPinInput" placeholder="Admin Password" autocomplete="current-password" />
-          <button type="button" class="btn btn-gold" id="adminUnlockBtn">Unlock</button>
+          <button type="button" class="btn btn-gold" id="adminUnlockBtn">Sign In</button>
         </div>
+        <button type="button" class="btn btn-outline" id="forgotPasswordBtn" style="margin-top:10px">Forgot Password?</button>
         <p id="adminLoginMsg" class="status-msg" role="status"></p>
+      </div>
+
+      <div id="forgotPasswordPanel" class="card-box hidden" style="margin:14px 0">
+        <h4>Reset admin password</h4>
+        <p>Enter the email address linked to your Supabase admin account.</p>
+        <input type="email" id="resetEmailInput" placeholder="Admin Email" autocomplete="email" />
+        <div class="action-row" style="margin-top:10px">
+          <button type="button" class="btn btn-gold" id="sendResetLinkBtn">Send Reset Link</button>
+          <button type="button" class="btn btn-outline" id="cancelResetBtn">Back to Login</button>
+        </div>
+        <p id="resetRequestMsg" class="status-msg" role="status"></p>
+      </div>
+
+      <div id="resetPasswordPanel" class="card-box hidden" style="margin:14px 0">
+        <h4>Choose a new password</h4>
+        <input type="password" id="resetNewPassword" placeholder="New Password (at least 8 characters)" autocomplete="new-password" />
+        <input type="password" id="resetConfirmPassword" placeholder="Confirm New Password" autocomplete="new-password" style="margin-top:10px" />
+        <div class="action-row" style="margin-top:10px">
+          <button type="button" class="btn btn-gold" id="saveResetPasswordBtn">Update Password</button>
+        </div>
+        <p id="resetPasswordMsg" class="status-msg" role="status"></p>
       </div>
 
       <div id="adminWorkspace" class="hidden">
         <div class="card-box" style="margin-bottom:18px">
-          <button type="button" class="btn btn-outline" id="toggleChangeCredsBtn">Change Admin Login</button>
+          <div class="action-row">
+            <button type="button" class="btn btn-outline" id="toggleChangeCredsBtn">Change Admin Password</button>
+            <button type="button" class="btn btn-outline" id="adminSignOutBtn">Sign Out</button>
+          </div>
           <form id="changeCredsForm" class="form-grid hidden" style="margin-top:14px">
-            <input type="text" id="newAdminUsername" placeholder="New Admin Username" autocomplete="username" required />
-            <input type="password" id="newAdminPassword" placeholder="New Admin Password" autocomplete="new-password" required />
+            <input type="password" id="newAdminPassword" placeholder="New Admin Password (8+ characters)" autocomplete="new-password" required />
             <input type="password" id="confirmAdminPassword" placeholder="Confirm New Password" autocomplete="new-password" required />
             <div class="action-row">
-              <button type="submit" class="btn btn-gold">Save Login</button>
+              <button type="submit" class="btn btn-gold">Update Password</button>
               <button type="button" class="btn btn-outline" id="cancelCredsBtn">Cancel</button>
             </div>
             <p id="credsStatusMsg" class="status-msg" role="status"></p>
@@ -223,6 +247,8 @@
               <option value="category">Opens Category / Catalog</option>
             </select>
             <input type="text" id="adTargetValue" placeholder="Product ID, deal type (bogo/b2g1/limited/bundle), or category" />
+            <label class="field-label">Campaign Start (optional)<input type="datetime-local" id="adStart" /></label>
+            <label class="field-label">Campaign End (optional)<input type="datetime-local" id="adEnd" /></label>
 
             <div class="span-2 upload-row">
               <label class="field-label">Upload Banner Image to Supabase Storage

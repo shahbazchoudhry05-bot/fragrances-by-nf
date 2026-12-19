@@ -42,6 +42,9 @@ create table if not exists public.promotional_ads (
   created_at timestamptz default now()
 );
 
+alter table public.promotional_ads add column if not exists starts_at timestamptz;
+alter table public.promotional_ads add column if not exists ends_at timestamptz;
+
 -- 3. Store & Editable Online Payment Settings
 create table if not exists public.store_settings (
   id text primary key default 'default',

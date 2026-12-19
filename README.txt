@@ -77,3 +77,25 @@ ORDER SYSTEM UPDATE
 4. Upload all extracted website files to the existing GitHub repository and wait for Vercel deployment.
 5. Test a small online payment order. The checkout requires a screenshot for non-COD payment. Admin order cards show item lines, customer details, bill, payment reference and screenshot.
 IMPORTANT: Admin access and customer tracking must be secured with Supabase Auth/RLS or server-side RPC before public production use. Do not create unrestricted public order read/update policies.
+
+
+FEATURES INCLUDED IN THIS UPDATE
+- Create, edit, activate/deactivate and delete promotional ad banners.
+- Upload product and ad images directly from your device to Supabase Storage.
+- Keep an existing product/ad image when editing other details without selecting a replacement image.
+- Schedule promotional banners with optional start and end dates.
+- Configure payment labels, account title, account/mobile number, IBAN, instructions and enabled methods from Admin > Online Payment Details.
+- Configure product discounts and deal types from Admin > Deals & Discounts.
+
+After replacing the website files in your GitHub repository, Vercel will deploy the update. If your database was already set up, run the two ALTER TABLE statements at the bottom of SUPABASE_SETUP.sql only if the promotional_ads starts_at/ends_at columns do not already exist.
+
+
+ADMIN PASSWORD RESET (NEW)
+1. Deploy the updated index.html, app.js and supabase-config.js to the same Vercel project.
+2. In Supabase Dashboard > Authentication > URL Configuration, set Site URL to https://fragrances-by-nf.vercel.app.
+3. Add this exact Redirect URL to the allow list: https://fragrances-by-nf.vercel.app/?reset=1
+4. Open the website > Admin Panel > Forgot Password? > enter your Supabase admin email > Send Reset Link.
+5. Open the email on the same browser/device. The website should show the Choose a new password screen. Enter and confirm the new password.
+6. Then sign in using your admin email and new password. The old browser-local username/password login is no longer used.
+
+IMPORTANT: The configured key is the public Publishable Key you previously supplied. If it has been rotated, replace it with the current Publishable Key from Supabase > Project Settings > API. Never use an sb_secret_ or service_role key in the browser.

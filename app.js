@@ -364,7 +364,13 @@
   }
 
   function renderPromoAds() {
-    const activeAds = state.ads.filter((a) => a.is_active !== false);
+    const now = Date.now();
+    const activeAds = state.ads.filter((a) => {
+      if (a.is_active === false) return false;
+      if (a.starts_at && new Date(a.starts_at).getTime() > now) return false;
+      if (a.ends_at && new Date(a.ends_at).getTime() < now) return false;
+      return true;
+    });
     const stage = document.getElementById("promoBannerStage");
     const dots = document.getElementById("promoDots");
 
@@ -680,6 +686,7 @@
             </span>
           </div>
           <div class="inline-row">
+            <button type="button" class="btn btn-sm btn-outline" data-edit-ad="${ad.id}">Edit</button>
             <button type="button" class="btn btn-sm btn-outline" data-toggle-ad="${ad.id}">
               ${ad.is_active !== false ? "Deactivate" : "Activate"}
             </button>
@@ -689,6 +696,24 @@
       `
       )
       .join("");
+
+    el.querySelectorAll("[data-edit-ad]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ad = state.ads.find((a) => String(a.id) === String(btn.dataset.editAd));
+        if (!ad) return;
+        document.getElementById("editAdId").value = ad.id;
+        document.getElementById("adHeading").value = ad.heading || "";
+        document.getElementById("adButtonText").value = ad.button_text || "Explore Offer";
+        document.getElementById("adDesc").value = ad.description || "";
+        document.getElementById("adTargetType").value = ad.target_type || "product";
+        document.getElementById("adTargetValue").value = ad.target_value || "";
+        document.getElementById("adImageUrl").value = ad.image_url || "";
+        document.getElementById("adStart").value = toLocalInput(ad.starts_at);
+        document.getElementById("adEnd").value = toLocalInput(ad.ends_at);
+        document.getElementById("adActive").checked = ad.is_active !== false;
+        document.getElementById("promoAdForm").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
 
     el.querySelectorAll("[data-toggle-ad]").forEach((btn) => {
       btn.addEventListener("click", async () => {
@@ -878,6 +903,10 @@
     if (file) imgUrl = await uploadToSupabaseStorage(file, "products");
 
     const editId = document.getElementById("editProductId").value;
+    if (!imgUrl && editId) {
+      const existingProduct = state.products.find((p) => String(p.id) === String(editId));
+      imgUrl = existingProduct?.image_url || "";
+    }
     const record = {
       name: document.getElementById("prodName").value.trim(),
       category: document.getElementById("prodCategory").value.trim() || "Signature",
@@ -925,6 +954,14 @@
     if (file) imgUrl = await uploadToSupabaseStorage(file, "ads");
     if (!imgUrl) imgUrl = "https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=1200&q=80";
 
+    const editAdId = document.getElementById("editAdId").value;
+    const existingAd = editAdId ? state.ads.find((a) => String(a.id) === String(editAdId)) : null;
+    if (!imgUrl && existingAd) imgUrl = existingAd.image_url || "";
+    if (!imgUrl) {
+      document.getElementById("adHeading").focus();
+      alert("Please upload an ad image or provide an image URL.");
+      return;
+    }
     const adRecord = {
       heading: document.getElementById("adHeading").value.trim(),
       description: document.getElementById("adDesc").value.trim(),
@@ -932,19 +969,34 @@
       image_url: imgUrl,
       target_type: document.getElementById("adTargetType").value,
       target_value: document.getElementById("adTargetValue").value.trim(),
+      starts_at: toIsoOrNull(document.getElementById("adStart").value),
+      ends_at: toIsoOrNull(document.getElementById("adEnd").value),
       is_active: document.getElementById("adActive").checked
     };
 
     if (sb) {
-      const { data } = await sb.from("promotional_ads").insert(adRecord).select().single();
-      if (data) state.ads.push(data);
+      const query = editAdId
+        ? sb.from("promotional_ads").update(adRecord).eq("id", editAdId)
+        : sb.from("promotional_ads").insert(adRecord);
+      const { data, error } = await query.select().single();
+      if (error) { alert("Could not save promotional ad: " + error.message); return; }
+      if (editAdId) state.ads = state.ads.map((a) => String(a.id) === String(editAdId) ? data : a);
+      else if (data) state.ads.push(data);
+    } else if (editAdId) {
+      state.ads = state.ads.map((a) => String(a.id) === String(editAdId) ? { ...a, ...adRecord } : a);
     } else {
       state.ads.push({ id: `ad-${Date.now()}`, ...adRecord });
     }
 
     persistLocalFallback();
-    e.target.reset();
+    document.getElementById("resetAdFormBtn").click();
     renderAll();
+  });
+
+  document.getElementById("resetAdFormBtn").addEventListener("click", () => {
+    document.getElementById("promoAdForm").reset();
+    document.getElementById("editAdId").value = "";
+    document.getElementById("adActive").checked = true;
   });
 
   // Save Editable Online Payment Details
@@ -984,90 +1036,139 @@
   });
 
   loadAllData();
-const CREDS_STORAGE_KEY = "nf_admin_credentials";
+// Supabase Auth replaces the old browser-local username/password gate.
+  const adminGate = document.getElementById("adminGate");
+  const adminWorkspace = document.getElementById("adminWorkspace");
+  const forgotPanel = document.getElementById("forgotPasswordPanel");
+  const resetPanel = document.getElementById("resetPasswordPanel");
+  const adminMsg = document.getElementById("adminLoginMsg");
 
-  function getAdminCredentials() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(CREDS_STORAGE_KEY) || "null");
-      if (saved && saved.username && saved.password) {
-        return { username: String(saved.username), password: String(saved.password) };
-      }
-    } catch (_) {
-      // ignore storage parse errors
-    }
-    return {
-      username: String(cfg.adminUsername || "admin"),
-      password: String(cfg.adminPin || "NF2026")
-    };
+  function showAdminWorkspace() {
+    state.adminUnlocked = true;
+    adminGate.classList.add("hidden");
+    forgotPanel.classList.add("hidden");
+    resetPanel.classList.add("hidden");
+    adminWorkspace.classList.remove("hidden");
+    renderAdminAll();
+    loadOrders();
   }
 
-  function saveAdminCredentials(username, password) {
-    localStorage.setItem(
-      CREDS_STORAGE_KEY,
-      JSON.stringify({ username: username.trim(), password: password })
-    );
+  function showAdminLogin() {
+    state.adminUnlocked = false;
+    adminWorkspace.classList.add("hidden");
+    resetPanel.classList.add("hidden");
+    forgotPanel.classList.add("hidden");
+    adminGate.classList.remove("hidden");
   }
 
-  document.getElementById("adminUnlockBtn").addEventListener("click", () => {
-    const enteredUser = document.getElementById("adminUserInput").value.trim();
-    const enteredPass = document.getElementById("adminPinInput").value;
-    const msgEl = document.getElementById("adminLoginMsg");
-    const creds = getAdminCredentials();
+  if (!sb) {
+    adminMsg.textContent = "Supabase is not configured. Add the Project URL and Publishable Key in supabase-config.js.";
+  }
 
-    if (enteredUser === creds.username && enteredPass === creds.password) {
-      state.adminUnlocked = true;
-      msgEl.textContent = "";
-      document.getElementById("adminGate").classList.add("hidden");
-      document.getElementById("adminWorkspace").classList.remove("hidden");
-      renderAdminAll();
-      loadOrders();
-    } else {
-      msgEl.textContent = "Invalid username or password.";
-    }
+  document.getElementById("adminUnlockBtn").addEventListener("click", async () => {
+    const email = document.getElementById("adminUserInput").value.trim();
+    const password = document.getElementById("adminPinInput").value;
+    adminMsg.textContent = "";
+    if (!sb) return;
+    if (!email || !password) { adminMsg.textContent = "Enter your admin email and password."; return; }
+    const btn = document.getElementById("adminUnlockBtn");
+    btn.disabled = true; btn.textContent = "Signing in…";
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    btn.disabled = false; btn.textContent = "Sign In";
+    if (error) { adminMsg.textContent = error.message; return; }
+    showAdminWorkspace();
   });
+
+  document.getElementById("forgotPasswordBtn").addEventListener("click", () => {
+    document.getElementById("resetEmailInput").value = document.getElementById("adminUserInput").value.trim();
+    document.getElementById("resetRequestMsg").textContent = "";
+    adminGate.classList.add("hidden");
+    forgotPanel.classList.remove("hidden");
+  });
+  document.getElementById("cancelResetBtn").addEventListener("click", showAdminLogin);
+
+  document.getElementById("sendResetLinkBtn").addEventListener("click", async () => {
+    const email = document.getElementById("resetEmailInput").value.trim();
+    const msg = document.getElementById("resetRequestMsg");
+    if (!sb) { msg.textContent = "Supabase is not configured."; return; }
+    if (!email) { msg.textContent = "Enter your admin email address."; return; }
+    const btn = document.getElementById("sendResetLinkBtn");
+    btn.disabled = true; btn.textContent = "Sending…";
+    const redirectTo = window.location.origin + window.location.pathname + "?reset=1";
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
+    btn.disabled = false; btn.textContent = "Send Reset Link";
+    msg.textContent = error ? error.message : "If this email belongs to an account, a password reset link has been sent. Check your inbox and spam folder.";
+  });
+
+  document.getElementById("saveResetPasswordBtn").addEventListener("click", async () => {
+    const password = document.getElementById("resetNewPassword").value;
+    const confirm = document.getElementById("resetConfirmPassword").value;
+    const msg = document.getElementById("resetPasswordMsg");
+    if (password.length < 8) { msg.textContent = "Use at least 8 characters for your password."; return; }
+    if (password !== confirm) { msg.textContent = "Passwords do not match."; return; }
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) { msg.textContent = error.message; return; }
+    msg.textContent = "Password updated successfully. You can now sign in with your new password.";
+    document.getElementById("resetNewPassword").value = "";
+    document.getElementById("resetConfirmPassword").value = "";
+    await sb.auth.signOut();
+    setTimeout(showAdminLogin, 1200);
+  });
+
+  // Supabase emits PASSWORD_RECOVERY after a valid email recovery link is opened.
+  if (sb) {
+    sb.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        adminGate.classList.add("hidden");
+        forgotPanel.classList.add("hidden");
+        adminWorkspace.classList.add("hidden");
+        resetPanel.classList.remove("hidden");
+      } else if (event === "SIGNED_OUT") {
+        showAdminLogin();
+      } else if (event === "SIGNED_IN" && session && !window.location.search.includes("reset=1")) {
+        showAdminWorkspace();
+      }
+    });
+  }
 
   document.getElementById("toggleChangeCredsBtn").addEventListener("click", () => {
     const form = document.getElementById("changeCredsForm");
-    const creds = getAdminCredentials();
-    document.getElementById("newAdminUsername").value = creds.username;
     document.getElementById("newAdminPassword").value = "";
     document.getElementById("confirmAdminPassword").value = "";
     document.getElementById("credsStatusMsg").textContent = "";
     form.classList.toggle("hidden");
   });
-
   document.getElementById("cancelCredsBtn").addEventListener("click", () => {
     document.getElementById("changeCredsForm").classList.add("hidden");
     document.getElementById("credsStatusMsg").textContent = "";
   });
-
-  document.getElementById("changeCredsForm").addEventListener("submit", (e) => {
+  document.getElementById("changeCredsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const newUser = document.getElementById("newAdminUsername").value.trim();
-    const newPass = document.getElementById("newAdminPassword").value;
-    const confirmPass = document.getElementById("confirmAdminPassword").value;
-    const msgEl = document.getElementById("credsStatusMsg");
-
-    if (!newUser) {
-      msgEl.style.color = "#ff9485";
-      msgEl.textContent = "Username cannot be empty.";
-      return;
-    }
-    if (newPass.length < 4) {
-      msgEl.style.color = "#ff9485";
-      msgEl.textContent = "Password must be at least 4 characters.";
-      return;
-    }
-    if (newPass !== confirmPass) {
-      msgEl.style.color = "#ff9485";
-      msgEl.textContent = "Passwords do not match.";
-      return;
-    }
-
-    saveAdminCredentials(newUser, newPass);
-    msgEl.style.color = "var(--ok)";
-    msgEl.textContent = "Username and password updated.";
+    const password = document.getElementById("newAdminPassword").value;
+    const confirm = document.getElementById("confirmAdminPassword").value;
+    const msg = document.getElementById("credsStatusMsg");
+    if (password.length < 8) { msg.textContent = "Use at least 8 characters."; return; }
+    if (password !== confirm) { msg.textContent = "Passwords do not match."; return; }
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) { msg.textContent = error.message; return; }
+    msg.textContent = "Admin password updated.";
     document.getElementById("newAdminPassword").value = "";
     document.getElementById("confirmAdminPassword").value = "";
   });
+  document.getElementById("adminSignOutBtn").addEventListener("click", async () => {
+    if (sb) await sb.auth.signOut();
+    showAdminLogin();
+  });
+
+  // Restore a valid existing Supabase session when the admin reopens the panel.
+  if (sb) {
+    sb.auth.getSession().then(({ data }) => {
+      if (data.session && !window.location.search.includes("reset=1")) showAdminWorkspace();
+      if (window.location.search.includes("reset=1") && data.session) {
+        adminGate.classList.add("hidden");
+        resetPanel.classList.remove("hidden");
+      }
+    });
+  }
+
 })();

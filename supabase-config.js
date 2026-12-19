@@ -1,8 +1,6 @@
-// Keep your existing Supabase project URL and publishable/anon key here.
+// Public browser configuration only. Never place an sb_secret/service-role key here.
 window.NF_SUPABASE_CONFIG = {
-  url: "https://YOUR-PROJECT-ID.supabase.co",
-  anonKey: "YOUR-SUPABASE-ANON-KEY",
-  bucket: "nf-media",
-  adminUsername: "admin",
-  adminPin: "NF2026"
+  url: "https://fxjzshoeomrjqfkcracj.supabase.co",
+  anonKey: "sb_publishable_5RBAKnV3aEOohAusAuYK8w_E4b49W-a",
+  bucket: "nf-media"
 };
